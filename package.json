@@ -1,6 +1,6 @@
 {
 	"name": "weatherkit",
-	"version": "1.8.16",
+	"version": "1.8.17",
 	"organizationName": " WeatherKit",
 	"displayName": " WeatherKit: 🌤 WeatherKit",
 	"description": "iOS 18 & macOS 15 & watchOS 11\n1.解锁全部天气功能\n2.替换空气质量数据\n3.添加下一小时降水数据",
@@ -43,7 +43,7 @@
 		"iOS >= 15"
 	],
 	"devDependencies": {
-		"@WeatherKit/arguments-builder": "^1.7.3",
+		"@WeatherKit/arguments-builder": "^1.7.4",
 		"@WeatherKit/sgmoudle-tools": "^1.2.1",
 		"@rspack/cli": "^1.0.11",
 		"@rspack/core": "^1.0.11",

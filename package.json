@@ -43,7 +43,7 @@
 		"iOS >= 15"
 	],
 	"devDependencies": {
-		"@WeatherKit/arguments-builder": "^1.7.4",
+		"@WeatherKit/arguments-builder": "^1.8.1",
 		"@WeatherKit/sgmoudle-tools": "^1.2.1",
 		"@rspack/cli": "^1.0.11",
 		"@rspack/core": "^1.0.11",

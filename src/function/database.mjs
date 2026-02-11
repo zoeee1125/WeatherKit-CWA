@@ -37,7 +37,10 @@ export default {
 						IndexProvider: "ColorfulCloudsUS",
 					},
 				},
-				WeatherKitAlgorithm: "UBA",
+				WeatherKit: {
+					Algorithm: "UBA",
+					AllowOverRange: true,
+				},
 			},
 			API: {
 				WAQI: {

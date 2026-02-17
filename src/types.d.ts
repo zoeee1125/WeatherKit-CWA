@@ -181,15 +181,15 @@ export interface Settings {
                  * @remarks
                  *
                  * Possible values:
-                 * - `'WeatherKit'` - WeatherKit内置算法
+                 * - `'Calculate'` - WeatherKit内置算法
                  * - `'ColorfulCloudsUS'` - 彩云天气（美标，18年9月版）
                  * - `'ColorfulCloudsCN'` - 彩云天气（国标）
                  * - `'QWeather'` - 和风天气（国标）
                  * - `'WAQI'` - WAQI（美标InstantCast，18年9月版）
                  *
-                 * @defaultValue "WeatherKit"
+                 * @defaultValue "Calculate"
                  */
-                Provider?: 'WeatherKit' | 'ColorfulCloudsUS' | 'ColorfulCloudsCN' | 'QWeather' | 'WAQI';
+                Provider?: 'Calculate' | 'ColorfulCloudsUS' | 'ColorfulCloudsCN' | 'QWeather' | 'WAQI';
                 /**
                  * [今日空气指数] 强制主要污染物
                  *
@@ -239,17 +239,17 @@ export interface Settings {
              * @remarks
              *
              * Possible values:
-             * - `'WeatherKit'` - WeatherKit内置算法
+             * - `'Calculate'` - WeatherKit内置算法
              * - `'ColorfulCloudsUS'` - 彩云天气（美标，18年9月版）
              * - `'ColorfulCloudsCN'` - 彩云天气（国标）
              * - `'QWeather'` - 和风天气（国标）
              *
              * @defaultValue "ColorfulCloudsUS"
              */
-            IndexProvider?: 'WeatherKit' | 'ColorfulCloudsUS' | 'ColorfulCloudsCN' | 'QWeather';
+            IndexProvider?: 'Calculate' | 'ColorfulCloudsUS' | 'ColorfulCloudsCN' | 'QWeather';
 };
 };
-    WeatherKit?: {
+    Calculate?: {
         /**
          * [WeatherKit内置算法] 算法
          *

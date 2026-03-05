@@ -11,7 +11,6 @@ import WAQI from "../class/WAQI.mjs";
 import Weather from "../class/Weather.mjs";
 import AirQuality from "../class/AirQuality.mjs";
 /***************** Processing *****************/
-
 export async function Response($request, $response) {
     // 解构URL
     const url = new URL($request.url);
@@ -55,7 +54,7 @@ export async function Response($request, $response) {
             break;
         case "text/json":
         case "application/json":
-            body = JSON.parse($response.body ?? "{}");
+            body = $app === "Node.js" ? new TextDecoder().decode($response.body ?? new Uint8Array()) : JSON.parse($response.body ?? "{}");
             switch (url.hostname) {
                 case "weatherkit.apple.com":
                     // 路径判断

@@ -24,7 +24,7 @@ export default defineConfig({
 			},
 		},
 		loon: {
-			path: "./dist/WeatherKit.Rewrite.plugin",
+			path: "./dist/WeatherKit.Rewrite.lpx",
 			template: "./template/loon.rewrite.handlebars",
 		},
 		customItems: [

@@ -23,7 +23,7 @@ export const output = {
         path: "./dist/WeatherKit.sgmodule",
     },
     loon: {
-        path: "./dist/WeatherKit.plugin",
+        path: "./dist/WeatherKit.lpx",
     },
     customItems: [
         {

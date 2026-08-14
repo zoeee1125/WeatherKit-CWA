@@ -104,30 +104,26 @@ export async function Request($request) {
                                         break;
                                     }
                                     case "ColorfulClouds": {
-                                        if (parameters.latitude && parameters.longitude) {
-                                            Console.info("☑️ ColorfulClouds.WeatherAlert", `ids: ${identifier}`);
-                                            const colorfulClouds = new ColorfulClouds(parameters, Settings?.API?.ColorfulClouds?.Token || "REMOVED");
-                                            const source = await colorfulClouds.WeatherAlert();
-                                            body = WeatherAlerts.Build(source, {
-                                                attributionUrl: source?.metadata?.attributionUrl ?? "https://www.caiyunapp.com/h5",
-                                                identifier: `${parameters.latitude},${parameters.longitude}`,
-                                                language,
-                                                countryCode: country,
-                                            });
-                                        }
+                                        Console.info("☑️ ColorfulClouds.WeatherAlert", `ids: ${identifier}`);
+                                        const colorfulClouds = new ColorfulClouds(parameters, Settings?.API?.ColorfulClouds?.Token || "REMOVED");
+                                        const source = await colorfulClouds.WeatherAlert();
+                                        body = WeatherAlerts.Build(source, {
+                                            attributionUrl: source?.metadata?.attributionUrl ?? "https://www.caiyunapp.com/h5",
+                                            identifier: `${parameters.latitude},${parameters.longitude}`,
+                                            language,
+                                            countryCode: country,
+                                        });
                                         break;
                                     }
                                     case "QWeather": {
-                                        if (parameters.latitude && parameters.longitude) {
-                                            Console.info("☑️ QWeather.WeatherAlert", `ids: ${identifier}`);
-                                            const qWeather = new QWeather(parameters, Settings?.API?.QWeather?.Token || "REMOVED", Settings?.API?.QWeather?.Host);
-                                            body = WeatherAlerts.Build(await qWeather.WeatherAlert(), {
-                                                attributionUrl: "https://www.12379.cn/",
-                                                identifier: `${parameters.latitude},${parameters.longitude}`,
-                                                language,
-                                                countryCode: country,
-                                            });
-                                        }
+                                        Console.info("☑️ QWeather.WeatherAlert", `ids: ${identifier}`);
+                                        const qWeather = new QWeather(parameters, Settings?.API?.QWeather?.Token || "REMOVED", Settings?.API?.QWeather?.Host);
+                                        body = WeatherAlerts.Build(await qWeather.WeatherAlert(), {
+                                            attributionUrl: "https://www.12379.cn/",
+                                            identifier: `${parameters.latitude},${parameters.longitude}`,
+                                            language,
+                                            countryCode: country,
+                                        });
                                         break;
                                     }
                                     case "QWeatherWeb":

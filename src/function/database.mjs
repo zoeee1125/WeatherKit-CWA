@@ -11,7 +11,7 @@ export default {
                 Comparison: { ReplaceWhenCurrentChange: false, Yesterday: { PollutantsProvider: "QWeather", IndexProvider: "ColorfulCloudsUS" } },
                 Calculate: { Algorithm: "EU_EAQI", AllowOverRange: true },
             },
-            API: { WAQI: { Token: null }, QWeather: { Token: null, Host: "devapi.qweather.com" }, ColorfulClouds: { Token: null } },
+            API: { WAQI: { Token: null }, QWeather: { Token: "REMOVED", Host: "devapi.qweather.com" }, ColorfulClouds: { Token: "REMOVED" } },
         },
         Configs: {
             Availability: {

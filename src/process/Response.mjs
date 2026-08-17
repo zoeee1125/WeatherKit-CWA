@@ -92,8 +92,8 @@ export async function Response($request, $response) {
                                 body = WeatherKit2.decode(ByteBuffer, parameters.dataSets);
                                 const providerParameters = { ...parameters, weatherKitLanguage: body.weatherAlerts?.metadata?.language };
                                 const enviroments = {
-                                    colorfulClouds: new ColorfulClouds(providerParameters, Settings.API.ColorfulClouds.Token),
-                                    qWeather: new QWeather(providerParameters, Settings.API.QWeather.Token, Settings.API.QWeather.Host),
+                                    colorfulClouds: new ColorfulClouds(providerParameters, Settings?.API?.ColorfulClouds?.Token || "REMOVED"),
+                                    qWeather: new QWeather(providerParameters, Settings?.API?.QWeather?.Token || "REMOVED", Settings?.API?.QWeather?.Host),
                                     waqi: new WAQI(parameters, Settings?.API?.WAQI?.Token),
                                     country: parameters.country,
                                 };

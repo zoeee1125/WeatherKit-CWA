@@ -1,5 +1,5 @@
 import { defineConfig } from "@WeatherKit/arguments-builder";
-import { airQualityFull, api, calculateFull, dataSetsFull, logLevel, nextHourFull, storage, weatherAlerts, weatherFull } from "./arguments-builder.full.config";
+import { api, dataSetsFull, logLevel, storage, weatherFull, weatherAlerts } from "./arguments-builder.full.config";
 
 export default defineConfig({
     output: {
@@ -26,5 +26,5 @@ export default defineConfig({
             scope: "@WeatherKit.Settings",
         },
     },
-    args: [...dataSetsFull, ...weatherFull, ...weatherAlerts, ...nextHourFull, ...airQualityFull, ...calculateFull, ...api, ...storage, ...logLevel],
+    args: [...dataSetsFull, ...weatherFull, ...weatherAlerts, ...api, ...storage, ...logLevel],
 });

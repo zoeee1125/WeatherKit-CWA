@@ -3,15 +3,15 @@ export default {
         Settings: {
             // 只有插件会修改的产品允许被配置关闭；其余 Apple 数据集必须始终透传。
             DataSets: ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "forecastNextHour", "weatherAlerts"],
-            Weather: { Replace: ["CN"], Provider: "ColorfulClouds" },
-            WeatherAlerts: { Provider: "QWeatherWeb" },
+            Weather: { Replace: ["CN"], Provider: "CWA" },
+            WeatherAlerts: { Provider: "CWA" },
             NextHour: { Provider: "ColorfulClouds" },
             AirQuality: {
                 Current: { Pollutants: { Provider: "ColorfulClouds", Units: { Replace: [], Mode: "Scale" } }, Index: { Replace: ["HJ6332012"], Provider: "Calculate", ForceCNPrimaryPollutants: true } },
                 Comparison: { ReplaceWhenCurrentChange: false, Yesterday: { PollutantsProvider: "QWeather", IndexProvider: "ColorfulCloudsUS" } },
                 Calculate: { Algorithm: "EU_EAQI", AllowOverRange: true },
             },
-            API: { WAQI: { Token: null }, QWeather: { Token: "REMOVED", Host: "devapi.qweather.com" }, ColorfulClouds: { Token: "REMOVED" } },
+            API: { WAQI: { Token: null }, CWA: { Token: "" }, QWeather: { Token: "REMOVED", Host: "devapi.qweather.com" }, ColorfulClouds: { Token: "REMOVED" } },
         },
         Configs: {
             Availability: {

@@ -68,7 +68,7 @@ export function buildModule({ params, template, pkg, env = {}, now = () => new D
     return output.endsWith("\n") ? output : `${output}\n`;
 }
 
-function validateParams(params) {
+export function validateParams(params) {
     if (!Array.isArray(params) || params.length === 0) throw new Error("參數清單是空的或不是陣列");
     const names = new Set();
     for (const param of params) {
@@ -123,7 +123,7 @@ function argumentsDesc(params) {
     return lines.join("\\n");
 }
 
-function buildDate(env, now) {
+export function buildDate(env, now) {
     const epoch = env.SOURCE_DATE_EPOCH;
     if (epoch === undefined || epoch === "") return now();
     if (!/^\d+$/.test(epoch)) throw new Error(`SOURCE_DATE_EPOCH 必須是整數秒數，收到 ${JSON.stringify(epoch)}`);
@@ -131,7 +131,7 @@ function buildDate(env, now) {
 }
 
 // 以臺灣時間（UTC+8，沒有日光節約）輸出 yyyy-MM-dd HH:mm:ss，結果不受建置機器時區影響。
-function formatDate(date) {
+export function formatDate(date) {
     if (Number.isNaN(date.getTime())) throw new Error("建置時間不是有效日期");
     return new Date(date.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace("T", " ");
 }

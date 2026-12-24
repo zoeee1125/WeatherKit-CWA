@@ -1,0 +1,29 @@
+#!name = @@NAME@@
+#!desc = @@DESC@@
+#!author = @@AUTHOR@@
+#!homepage = @@HOMEPAGE@@
+#!icon = @@ICON@@
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!date = @@DATE@@
+#!tag = @@CATEGORY@@
+
+[Argument]
+@@ARGUMENTS@@
+
+[Rule]
+DOMAIN,weather-analytics-events.apple.com,REJECT-DROP
+DOMAIN-SUFFIX,tthr.apple.com,REJECT-DROP
+DOMAIN,tether.edge.apple,REJECT-DROP
+AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT
+
+[Script]
+response if ${url} ~= /^https?:\/\/weatherkit\.apple\.com\/api\/v1\/availability\// then script("@@RELEASE_BASE@@/loon.response.bundle.js", @@SCRIPT_ARGUMENT@@) with tag="🌤 WeatherKit.api.v1.availability.response", timeout=10, requires_body=true
+request if ${url} ~= /^https?:\/\/weatherkit\.apple\.com\/api\/v1\/airQualityScale\// then script("@@RELEASE_BASE@@/loon.request.bundle.js", @@SCRIPT_ARGUMENT@@) with tag="🌤 WeatherKit.api.v1.airQualityScale.request", timeout=10
+request if ${url} ~= /^https?:\/\/weatherkit\.apple\.com\/api\/v1\/weatherAlerts[^#]*[?&]ids=-?[0-9]+(?:\.[0-9]+)?,-?[0-9]+(?:\.[0-9]+)?(?:&|$)/ then script("@@RELEASE_BASE@@/loon.request.bundle.js", @@SCRIPT_ARGUMENT@@) with tag="🌤 WeatherKit.api.v1.weatherAlerts.api.request", timeout=20
+request if ${url} ~= /^https?:\/\/weatherkit\.apple\.com\/api\/v2\/weather\// then script("@@RELEASE_BASE@@/loon.request.bundle.js", @@SCRIPT_ARGUMENT@@) with tag="🌤 WeatherKit.api.v2.weather.request", timeout=10
+response if ${url} ~= /^https?:\/\/weatherkit\.apple\.com\/api\/v2\/weather\// then script("@@RELEASE_BASE@@/loon.response.bundle.js", @@SCRIPT_ARGUMENT@@) with tag="🌤 WeatherKit.api.v2.weather.response", timeout=20, requires_body=true, binary_body_mode=true
+cron "*/30 * * * *" then script("@@RELEASE_BASE@@/loon.notify.bundle.js", @@SCRIPT_ARGUMENT@@) with tag="🌤 WeatherKit.rainAlert.cron", timeout=30
+
+[Mitm]
+hostname = weatherkit.apple.com

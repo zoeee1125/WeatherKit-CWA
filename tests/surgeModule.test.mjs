@@ -153,9 +153,9 @@ test("Surge module hooks Apple weatherAlerts coordinates without QWeather page r
     assert.match(content, /weatherkit\.apple\.com/);
 });
 
-test("package scripts build the bundles and the module without the old argument builder", async () => {
+test("package scripts build the bundles, the Surge module and the Loon plugin without the old argument builder", async () => {
     const pkg = await packageJson();
-    assert.equal(pkg.scripts.build, "rollup -c && node scripts/build-module.mjs");
+    assert.equal(pkg.scripts.build, "rollup -c && node scripts/build-module.mjs && node scripts/build-plugin.mjs");
     assert.equal(pkg.scripts.test, "npm run build && node --test tests/*.test.mjs");
     const text = JSON.stringify(pkg);
     assert.doesNotMatch(text, /arguments-builder|sgmoudle|npm-run-all|puppeteer|surge2egern/);

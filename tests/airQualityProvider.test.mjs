@@ -6,12 +6,11 @@ globalThis.$environment = { "surge-version": "test" };
 globalThis.$persistentStore = { read: () => null, write: () => true };
 globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
 
-const [{ default: AirQuality }, { default: AirQualityScale }, { default: WeatherKit2 }, { Request }, { Request: RequestDev }, { Console }, { default: database }] = await Promise.all([
+const [{ default: AirQuality }, { default: AirQualityScale }, { default: WeatherKit2 }, { Request }, { Console }, { default: database }] = await Promise.all([
     import("../src/class/AirQuality.mjs"),
     import("../src/class/AirQualityScale.mjs"),
     import("../src/class/WeatherKit2.mjs"),
     import("../src/process/Request.mjs"),
-    import("../src/process/Request.dev.mjs"),
     import("@nsnanocat/util"),
     import("../src/function/database.mjs"),
 ]);
@@ -70,10 +69,10 @@ test("scale identifiers lose their trailing numeric version", () => {
     assert.equal(AirQualityScale.StripVersion(undefined), undefined);
 });
 
-test("request answers air-quality scales locally in prod and dev", async () => {
+test("request answers air-quality scales locally", async () => {
     const originalArgument = globalThis.$argument;
     globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
-    for (const handler of [Request, RequestDev]) {
+    for (const handler of [Request]) {
         for (const [input, expected] of [
             ["TW.AQI", "TW.AQI"],
             ["TW.AQI.2604", "TW.AQI"],
@@ -95,7 +94,7 @@ test("request answers air-quality scales locally in prod and dev", async () => {
 test("request leaves unsupported scales to Apple after stripping the version", async () => {
     const originalArgument = globalThis.$argument;
     globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
-    for (const handler of [Request, RequestDev]) {
+    for (const handler of [Request]) {
         const { $request, $response } = await handler({
             headers: {},
             method: "GET",

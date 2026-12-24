@@ -6,12 +6,11 @@ globalThis.$environment = { "surge-version": "test" };
 globalThis.$persistentStore = { read: () => null, write: () => true };
 globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
 
-const [{ default: WeatherAlerts }, { default: CWA }, { default: WeatherKit2 }, { Response }, { Response: ResponseDev }, { Console }] = await Promise.all([
+const [{ default: WeatherAlerts }, { default: CWA }, { default: WeatherKit2 }, { Response }, { Console }] = await Promise.all([
     import("../src/class/WeatherAlerts.mjs"),
     import("../src/class/CWA.mjs"),
     import("../src/class/WeatherKit2.mjs"),
     import("../src/process/Response.mjs"),
-    import("../src/process/Response.dev.mjs"),
     import("@nsnanocat/util"),
 ]);
 Console.logLevel = "OFF";
@@ -200,7 +199,7 @@ test("response builds a weatherAlerts slot when Apple omits it", async () => {
 
     try {
         const bodyBytes = createWeatherRoot([]);
-        for (const handler of [Response, ResponseDev]) {
+        for (const handler of [Response]) {
             const response = await runResponseHandler(handler, { headers: {}, url: "https://weatherkit.apple.com/api/v2/weather/zh-Hant-TW/25.033/121.5654?country=TW&dataSets=weatherAlerts" }, { bodyBytes, headers: { "Content-Type": "application/vnd.apple.flatbuffer" } });
 
             const decoded = WeatherKit2.decode(new ByteBuffer(new Uint8Array(response.body)), ["weatherAlerts"]);
@@ -242,7 +241,7 @@ test("response fills an empty Apple weatherAlerts slot with provider alerts", as
         // Apple 回了 slot 但內容是空的：合併邏輯會原樣回傳空陣列，必須整組換掉。
         // Apple returns the slot but empty; merging would keep it empty, so the collection is replaced.
         const bodyBytes = createWeatherRoot([6]);
-        for (const handler of [Response, ResponseDev]) {
+        for (const handler of [Response]) {
             const response = await runResponseHandler(handler, { headers: {}, url: "https://weatherkit.apple.com/api/v2/weather/zh-Hant-TW/25.033/121.5654?country=TW&dataSets=weatherAlerts" }, { bodyBytes, headers: { "Content-Type": "application/vnd.apple.flatbuffer" } });
 
             const decoded = WeatherKit2.decode(new ByteBuffer(new Uint8Array(response.body)), ["weatherAlerts"]);
@@ -270,7 +269,7 @@ test("response keeps the slot absent when the provider has no active warning", a
 
     try {
         const bodyBytes = createWeatherRoot([]);
-        for (const handler of [Response, ResponseDev]) {
+        for (const handler of [Response]) {
             const response = await runResponseHandler(handler, { headers: {}, url: "https://weatherkit.apple.com/api/v2/weather/zh-Hant-TW/25.033/121.5654?country=TW&dataSets=weatherAlerts" }, { bodyBytes, headers: { "Content-Type": "application/vnd.apple.flatbuffer" } });
 
             const decoded = WeatherKit2.decode(new ByteBuffer(new Uint8Array(response.body)), ["weatherAlerts"]);

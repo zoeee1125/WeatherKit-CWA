@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import test from "node:test";
+
+const coordinatePattern = String.raw`-?[0-9]+(?:\.[0-9]+)?,-?[0-9]+(?:\.[0-9]+)?`;
+const weatherAlertsCoordinateHandlerPattern = String.raw`^https?:\/\/weatherkit\.apple\.com\/api\/v1\/weatherAlerts\?[^#]*&ids=${coordinatePattern}(?:&|$)`;
+const unsafeOpenEndedQuantifier = "{6" + ",}";
+
+test("WeatherAlerts hooks only accept coordinate ids after an existing query parameter", () => {
+    const coordinateHandlerRegex = new RegExp(weatherAlertsCoordinateHandlerPattern);
+    assert.match("https://weatherkit.apple.com/api/v1/weatherAlerts?lang=zh-Hant-TW&ids=25.037,121.566", coordinateHandlerRegex);
+    assert.match("https://weatherkit.apple.com/api/v1/weatherAlerts?timezone=Asia%2FTaipei&ids=25.037,121.566&country=TW", coordinateHandlerRegex);
+    assert.doesNotMatch("https://weatherkit.apple.com/api/v1/weatherAlerts?ids=25.037,121.566", coordinateHandlerRegex);
+    assert.doesNotMatch("https://weatherkit.apple.com/api/v1/weatherAlerts?lang=zh-Hant-TW&ids=25.037%2C121.566", coordinateHandlerRegex);
+    assert.doesNotMatch("https://weatherkit.apple.com/api/v1/weatherAlerts?lang=zh-Hant-TW&ids=25.037%2c121.566", coordinateHandlerRegex);
+    assert.doesNotMatch("https://weatherkit.apple.com/api/v1/weatherAlerts?lang=zh-Hant-TW&ids=.037,121.566", coordinateHandlerRegex);
+    assert.doesNotMatch("https://weatherkit.apple.com/api/v1/weatherAlerts?lang=zh-Hant-TW", coordinateHandlerRegex);
+    assert.doesNotMatch("https://weatherkit.apple.com/api/v1/weatherAlerts?lang=zh-Hant-TW&ids=35889ee6-fa82-5f9f-8e49-fad78c4f383a", coordinateHandlerRegex);
+});
+
+test("Surge template hooks Apple weatherAlerts coordinates without QWeather page redirects", async () => {
+    const content = await readFile(new URL("../template/surge.handlebars", import.meta.url), "utf8");
+    assert.ok(content.includes(weatherAlertsCoordinateHandlerPattern));
+    assert.match(content, /api\\\/v1\\\/weatherAlerts\\\?/);
+    assert.ok(!content.includes(unsafeOpenEndedQuantifier));
+    assert.doesNotMatch(content, /alertDetails\.index\.response/);
+    assert.doesNotMatch(content, /party=qweather/);
+    assert.doesNotMatch(content, /www\.qweather\.com/);
+    assert.doesNotMatch(content, /-[0-9]\{9\}/);
+    assert.match(content, /weatherkit\.apple\.com/);
+});
+
+test("Argument builder consumers use purpose-specific configs", async () => {
+    const packageJson = await readFile(new URL("../package.json", import.meta.url), "utf8");
+
+    assert.match(packageJson, /arguments-builder build -c arguments-builder\.release\.config\.ts/);
+    assert.match(packageJson, /arguments-builder boxjs -c arguments-builder\.full\.config\.ts/);
+    assert.match(packageJson, /arguments-builder dts -c arguments-builder\.full\.config\.ts/);
+});
+
+test("Surge template hooks the v2 weather request so country overrides apply", async () => {
+    // country 覆寫在 Request 腳本；正式版若沒有 v2 天氣的 request hook，覆寫永遠不會執行。
+    // The country override lives in the Request script; without a v2 weather request hook in the
+    // production template it never runs.
+    const content = await readFile(new URL("../template/surge.handlebars", import.meta.url), "utf8");
+    assert.ok(content.includes("api.v2.weather.request"));
+    assert.ok(content.includes("api\\/v2\\/weather\\/"));
+
+    // 產生出的正式模組也要帶到這個 hook。
+    const module = await readFile(new URL("../dist/WeatherKit.sgmodule", import.meta.url), "utf8");
+    assert.ok(module.includes("v2.weather.request"));
+});
+
+test("script arguments use raw expansion so Surge receives the module arguments", async () => {
+    // 單大括號會做 HTML 轉義，argument 會變成 DataSets&#x3D;&quot;...&quot;，
+    // Surge 的 {{{變數}}} 佔位符就不會被替換，腳本等於拿不到任何模組參數。
+    // Double braces HTML-escape the value, so Surge's {{{name}}} placeholders never resolve and
+    // the script receives no usable module argument at all.
+    const templates = (await readdir(new URL("../template/", import.meta.url))).filter(name => name.endsWith(".handlebars"));
+    for (const filename of templates) {
+        const content = await readFile(new URL(`../template/${filename}`, import.meta.url), "utf8");
+        assert.ok(!content.includes("argument={{scriptParams}}"), `${filename} 使用了會被轉義的 {{scriptParams}}`);
+    }
+
+    // 建置產物裡，請求腳本的 argument 必須是未轉義的形式。
+    const module = await readFile(new URL("../dist/WeatherKit.sgmodule", import.meta.url), "utf8");
+    const requestLine = module.split("\n").find(line => line.includes("api.v2.weather.request"));
+    assert.ok(requestLine, "找不到 v2 天氣請求腳本");
+    assert.ok(requestLine.includes('argument=DataSets="{{{DataSets}}}"'), `請求腳本參數未正確展開: ${requestLine?.slice(-120)}`);
+    assert.ok(!requestLine.includes("&#x3D;"), "請求腳本參數被 HTML 轉義");
+});
+
+test("CWA-only settings expose the provider, datasets, token, and Traditional Chinese copy", async () => {
+    const [full, release, database, types] = await Promise.all([
+        readFile(new URL("../arguments-builder.full.config.ts", import.meta.url), "utf8"),
+        readFile(new URL("../arguments-builder.release.config.ts", import.meta.url), "utf8"),
+        readFile(new URL("../src/function/database.mjs", import.meta.url), "utf8"),
+        readFile(new URL("../src/types.d.ts", import.meta.url), "utf8"),
+    ]);
+
+    // 天氣與天氣警特報只提供 WeatherKit 與中央氣象署。
+    // Weather and weather alerts only offer WeatherKit and CWA.
+    assert.match(full, /key: "Weather\.Provider"[\s\S]*defaultValue: "CWA"[\s\S]*key: "WeatherKit"[\s\S]*key: "CWA"/);
+    assert.match(full, /key: "WeatherAlerts\.Provider"[\s\S]*defaultValue: "CWA"[\s\S]*key: "WeatherKit"[\s\S]*key: "CWA"/);
+    assert.doesNotMatch(full, /ColorfulClouds|QWeather|WAQI/);
+    assert.match(full, /key: "AirQuality\.Provider"[\s\S]*defaultValue: "Environment"[\s\S]*key: "WeatherKit"[\s\S]*key: "Environment"/);
+    assert.match(full, /key: "API\.Environment\.Token"/);
+
+    assert.match(full, /export const weather = \[weatherProvider\]/);
+    assert.match(full, /export const weatherAlerts = \[weatherAlertsProvider\]/);
+    assert.match(release, /import \{[^}]*airQuality[^}]*dataSets[^}]*weather[^}]*weatherAlerts[^}]*\} from "\.\/arguments-builder\.full\.config"/);
+    assert.match(release, /args: \[\.\.\.dataSets, \.\.\.weather, \.\.\.weatherAlerts, \.\.\.nextHour, \.\.\.rainAlert, \.\.\.airQuality, \.\.\.api, \.\.\.storage, \.\.\.logLevel\]/);
+
+    // 發布版資料集只包含中央氣象署實際提供的四項。
+    // The release dataset list only contains what CWA actually provides.
+    const releaseDataSets = full.slice(full.indexOf("export const dataSets:"), full.indexOf("export const dataSetsFull:"));
+    assert.match(releaseDataSets, /name: "\[資料集\]"/);
+    assert.match(releaseDataSets, /defaultValue: \["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "forecastNextHour", "weatherAlerts"\]/);
+    for (const [key, label] of [
+        ["airQuality", "空氣品質"],
+        ["currentWeather", "目前天氣"],
+        ["forecastDaily", "每日預報"],
+        ["forecastHourly", "逐時預報"],
+        ["forecastNextHour", "未來一小時降水"],
+        ["weatherAlerts", "天氣警特報"],
+    ]) {
+        assert.match(releaseDataSets, new RegExp(`key: "${key}", label: "${label}"`));
+    }
+    assert.doesNotMatch(releaseDataSets, /news|locationInfo|trendComparison|weatherChange/);
+    assert.ok(releaseDataSets.includes('description: "選擇需要解析並處理的資料集；未選擇的資料槽始終保持原樣透傳，不作修改。"'));
+
+    // 降雨通知方式預設交給天氣 App 原生通知，排程只在天氣 App 沒有更新時補送。
+    // The notification mode defaults to native-first, with the scheduled script only as a fallback.
+    assert.match(full, /key: "RainAlert\.Mode"[\s\S]*?defaultValue: "Auto"[\s\S]*?options: \[\s*\{ key: "Auto",[^\n]*\n\s*\{ key: "Weather",[^\n]*\n\s*\{ key: "Cron",[^\n]*\n\s*\]/);
+
+    assert.match(database, /Weather: \{ Provider: "CWA" \}/);
+    assert.match(database, /WeatherAlerts: \{ Provider: "CWA" \}/);
+    assert.match(database, /NextHour: \{ Provider: "CWA" \}/);
+    assert.match(database, /RainAlert: \{ Mode: "Auto" \}/);
+    assert.match(database, /API: \{ CWA: \{ Token: "" \}, Environment: \{ Token: "" \} \}/);
+    assert.match(types, /Provider\?: 'WeatherKit' \| 'CWA'/);
+    assert.match(types, /Mode\?: 'Auto' \| 'Weather' \| 'Cron'/);
+
+    // 設定介面不得殘留簡體中文。
+    // The settings UI must not keep Simplified Chinese copy.
+    assert.doesNotMatch(full, /[数气预调选换围权单浓质码标记]/);
+});
+
+test("Surge template hooks the air-quality scale so the local TW.AQI definition is served", async () => {
+    // Request.mjs 會在本地回應 /api/v1/airQualityScale/；沒有 request hook 就永遠不會執行，
+    // 天氣 App 只能向 Apple 取得不存在的 TW.AQI 定義，空氣品質卡片也就不會渲染。
+    // Request.mjs answers /api/v1/airQualityScale/ locally; without a request hook the Weather app
+    // only ever asks Apple for a TW.AQI definition that does not exist.
+    const content = await readFile(new URL("../template/surge.handlebars", import.meta.url), "utf8");
+    assert.ok(content.includes("api.v1.airQualityScale.request"), "surge.handlebars 缺少空氣品質標準 request hook");
+    assert.ok(content.includes("api\\/v1\\/airQualityScale\\/"), "surge.handlebars 缺少空氣品質標準的 URL 規則");
+
+    // 產生出的模組也要帶到這個 hook。
+    const module = await readFile(new URL("../dist/WeatherKit.sgmodule", import.meta.url), "utf8");
+    assert.ok(module.includes("api.v1.airQualityScale.request"), "sgmodule 缺少空氣品質標準 request hook");
+});
+
+test("Surge template schedules the rain alert", async () => {
+    // 降雨通知由排程腳本執行；沒有排程條目就永遠不會發通知。
+    // The rain alert runs from a scheduled script; without a schedule entry it never fires.
+    const surge = await readFile(new URL("../template/surge.handlebars", import.meta.url), "utf8");
+    assert.ok(surge.includes("WeatherKit.rainAlert.cron"), "Surge 缺少排程腳本");
+    assert.match(surge, /type=cron, cronexp="\*\/30 \* \* \* \*"/, "Surge 排程表達式");
+    assert.ok(surge.includes("wake-system=1"), "Surge 需要 wake-system 才不會漏觸發");
+    assert.ok(surge.includes("notify.bundle.js"), "Surge 排程腳本路徑");
+
+    // 產生出的模組也要帶到排程條目。
+    const module = await readFile(new URL("../dist/WeatherKit.sgmodule", import.meta.url), "utf8");
+    assert.ok(module.includes("rainAlert"), "sgmodule 缺少降雨通知排程");
+});
+
+test("Surge template refreshes remote scripts hourly", async () => {
+    // Surge 的外置資源預設 24 小時才檢查一次，使用者要等一天才拿到新腳本。
+    // Surge checks remote resources once a day by default, so users wait a full day for a new script.
+    const surge = await readFile(new URL("../template/surge.handlebars", import.meta.url), "utf8");
+    for (const line of surge.split("\n").filter(l => l.includes("script-path="))) {
+        assert.ok(line.includes("script-update-interval=3600"), line.slice(0, 80));
+    }
+});

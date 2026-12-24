@@ -6,12 +6,11 @@ globalThis.$environment = { "surge-version": "test" };
 globalThis.$persistentStore = { read: () => null, write: () => true };
 globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
 
-const [{ default: WeatherKit2 }, { FlatBufferRootProcessor }, { News, Weather }, { Response }, { Response: ResponseDev }, { Console }, { default: database }] = await Promise.all([
+const [{ default: WeatherKit2 }, { FlatBufferRootProcessor }, { News, Weather }, { Response }, { Console }, { default: database }] = await Promise.all([
     import("../src/class/WeatherKit2.mjs"),
     import("@nsnanocat/flatbuffer-root"),
     import("weatherkit-schema"),
     import("../src/process/Response.mjs"),
-    import("../src/process/Response.dev.mjs"),
     import("@nsnanocat/util"),
     import("../src/function/database.mjs"),
 ]);
@@ -145,7 +144,7 @@ test("response only processes roots included in the requested dataSets", async (
         },
     };
     try {
-        for (const handler of [Response, ResponseDev]) {
+        for (const handler of [Response]) {
             const response = await runResponseHandler(
                 handler,
                 {
@@ -180,7 +179,7 @@ test("response skips requested roots disabled by the user settings", async () =>
         },
     };
     try {
-        for (const handler of [Response, ResponseDev]) {
+        for (const handler of [Response]) {
             const response = await runResponseHandler(
                 handler,
                 {
@@ -219,7 +218,7 @@ test("response does not expand a partial request to all configured roots", async
         return originalDecode.call(WeatherKit2, byteBuffer, rootNames);
     };
     try {
-        for (const handler of [Response, ResponseDev]) {
+        for (const handler of [Response]) {
             await handler(
                 {
                     url: "https://weatherkit.apple.com/api/v2/weather/en-US/22.5431/114.0579?dataSets=weatherAlerts,currentWeather",
@@ -251,7 +250,7 @@ test("response preserves requested roots when no dataSets are configured", async
         },
     };
     try {
-        for (const handler of [Response, ResponseDev]) {
+        for (const handler of [Response]) {
             const response = await runResponseHandler(
                 handler,
                 {

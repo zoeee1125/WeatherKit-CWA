@@ -6,10 +6,9 @@ globalThis.$environment = { "surge-version": "test" };
 globalThis.$persistentStore = { read: () => null, write: () => true };
 globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
 
-const [{ default: WeatherKit2 }, { Response }, { Response: ResponseDev }, { Console }] = await Promise.all([
+const [{ default: WeatherKit2 }, { Response }, { Console }] = await Promise.all([
     import("../src/class/WeatherKit2.mjs"),
     import("../src/process/Response.mjs"),
-    import("../src/process/Response.dev.mjs"),
     import("@nsnanocat/util"),
 ]);
 Console.logLevel = "OFF";
@@ -60,7 +59,7 @@ test("response never encodes an absent slot as a non-object patch entry", async 
         // 根資料表完全沒有任何 slot，模擬 Apple 省略全部資料。
         // The root table has no slots at all, mimicking an Apple payload that omits everything.
         const bodyBytes = createWeatherRoot([]);
-        for (const handler of [Response, ResponseDev]) {
+        for (const handler of [Response]) {
             const response = await runResponseHandler(
                 handler,
                 { headers: {}, url: "https://weatherkit.apple.com/api/v2/weather/zh-Hant-TW/25.033/121.5654?country=TW&dataSets=airQuality,currentWeather,forecastDaily,forecastHourly,weatherAlerts" },
@@ -88,7 +87,7 @@ test("response keeps an existing slot when its injection yields nothing", async 
         // 保留一個空的 weatherAlerts slot，但沒有 API key 可注入內容。
         // Keep an empty weatherAlerts slot while no API key is available for injection.
         const bodyBytes = createWeatherRoot([6]);
-        for (const handler of [Response, ResponseDev]) {
+        for (const handler of [Response]) {
             const response = await runResponseHandler(
                 handler,
                 { headers: {}, url: "https://weatherkit.apple.com/api/v2/weather/zh-Hant-TW/25.033/121.5654?country=TW&dataSets=weatherAlerts" },

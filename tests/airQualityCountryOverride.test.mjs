@@ -5,9 +5,8 @@ globalThis.$environment = { "surge-version": "test" };
 globalThis.$persistentStore = { read: () => null, write: () => true };
 globalThis.$argument = { LogLevel: "OFF", Storage: "Argument" };
 
-const [{ Request }, { Request: RequestDev }, { Console }, { default: database }] = await Promise.all([
+const [{ Request }, { Console }, { default: database }] = await Promise.all([
     import("../src/process/Request.mjs"),
-    import("../src/process/Request.dev.mjs"),
     import("@nsnanocat/util"),
     import("../src/function/database.mjs"),
 ]);
@@ -36,7 +35,7 @@ function resetDatabase() {
 }
 
 test("air-quality country override rewrites the country sent to Apple", async () => {
-    for (const handler of [Request, RequestDev]) {
+    for (const handler of [Request]) {
         resetDatabase();
         assert.equal(await requestCountry(handler, { LogLevel: "OFF", Storage: "Argument" }), "TW");
         resetDatabase();

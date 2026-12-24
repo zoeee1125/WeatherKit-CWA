@@ -6,11 +6,10 @@ globalThis.$environment = { "surge-version": "test" };
 globalThis.$persistentStore = { read: () => null, write: () => true };
 globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
 
-const [{ default: CWA }, { default: WeatherAlerts }, { Request: processRequest }, { Request: processRequestDev }, { Console }] = await Promise.all([
+const [{ default: CWA }, { default: WeatherAlerts }, { Request: processRequest }, { Console }] = await Promise.all([
     import("../src/class/CWA.mjs"),
     import("../src/class/WeatherAlerts.mjs"),
     import("../src/process/Request.mjs"),
-    import("../src/process/Request.dev.mjs"),
     import("@nsnanocat/util"),
 ]);
 Console.logLevel = "OFF";
@@ -154,7 +153,7 @@ test("the request scripts answer coordinate identifiers through the CWA provider
     };
 
     try {
-        for (const handler of [processRequest, processRequestDev]) {
+        for (const handler of [processRequest]) {
             requestedDatasets.length = 0;
             const { $response } = await handler({
                 method: "GET",
@@ -193,7 +192,7 @@ test("the request scripts keep an Apple-compatible empty array when the provider
     };
 
     try {
-        for (const handler of [processRequest, processRequestDev]) {
+        for (const handler of [processRequest]) {
             const { $response } = await handler({
                 method: "GET",
                 url: "https://weatherkit.apple.com/api/v1/weatherAlerts?lang=zh-Hant-TW&ids=25.037,121.566",
@@ -211,7 +210,7 @@ test("the request scripts keep an Apple-compatible empty array when the provider
 });
 
 test("the request scripts keep an Apple-compatible empty array for non-coordinate identifiers", async () => {
-    for (const handler of [processRequest, processRequestDev]) {
+    for (const handler of [processRequest]) {
         const { $response } = await handler({
             method: "GET",
             url: "https://weatherkit.apple.com/api/v1/weatherAlerts?lang=zh-Hant-TW&ids=35889ee6-fa82-5f9f-8e49-fad78c4f383a",
@@ -239,7 +238,7 @@ test("the request scripts keep an Apple-compatible empty array when the CWA fetc
     };
 
     try {
-        for (const handler of [processRequest, processRequestDev]) {
+        for (const handler of [processRequest]) {
             const { $response } = await handler({
                 method: "GET",
                 url: "https://weatherkit.apple.com/api/v1/weatherAlerts?lang=zh-Hant-TW&ids=25.037,121.566",
@@ -259,7 +258,7 @@ test("the request scripts keep an Apple-compatible empty array when the CWA fetc
 
 test("response finalizes provider logos inside every Inject method", async () => {
     const injectMethods = ["InjectCurrentWeather", "InjectForecastDaily", "InjectForecastHourly", "InjectWeatherAlerts"];
-    for (const path of ["../src/process/Response.mjs", "../src/process/Response.dev.mjs"]) {
+    for (const path of ["../src/process/Response.mjs"]) {
         const source = await readFile(new URL(path, import.meta.url), "utf8");
         const topLevel = source.slice(0, source.indexOf("async function InjectCurrentWeather"));
 

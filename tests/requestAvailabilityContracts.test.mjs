@@ -5,12 +5,10 @@ globalThis.$environment = { "surge-version": "test" };
 globalThis.$persistentStore = { read: () => null, write: () => true };
 globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
 
-const [{ default: parseWeatherKitURL }, { Request }, { Request: RequestDev }, { Response }, { Response: ResponseDev }, { default: database }] = await Promise.all([
+const [{ default: parseWeatherKitURL }, { Request }, { Response }, { default: database }] = await Promise.all([
     import("../src/function/parseWeatherKitURL.mjs"),
     import("../src/process/Request.mjs"),
-    import("../src/process/Request.dev.mjs"),
     import("../src/process/Response.mjs"),
-    import("../src/process/Response.dev.mjs"),
     import("../src/function/database.mjs"),
 ]);
 
@@ -46,7 +44,7 @@ test("WeatherKit Alert URLs expose validated coordinates through the shared pars
 test("request preserves WeatherKit dataSets independently of the response processing switch", async () => {
     const input = "currentWeather,forecastDaily,forecastHourly,weatherAlerts";
 
-    for (const handler of [Request, RequestDev]) {
+    for (const handler of [Request]) {
         const request = {
             headers: {},
             method: "GET",
@@ -84,11 +82,11 @@ test("provider API defaults live in the database", () => {
     assert.equal(database.WeatherKit.Settings.AirQuality.Provider, "Environment");
 });
 
-test("availability keeps Apple's capabilities and appends plugin requirements in prod and dev", async () => {
+test("availability keeps Apple's capabilities and appends plugin requirements", async () => {
     const appleCapabilities = ["currentWeather", "forecastSnowfall", "weatherMaps"];
     const expected = [...new Set([...appleCapabilities, ...database.WeatherKit.Configs.Availability.v2])];
 
-    for (const handler of [Response, ResponseDev]) {
+    for (const handler of [Response]) {
         const response = await handler(
             { url: "https://weatherkit.apple.com/api/v1/availability/en-US/22.5431/114.0579" },
             {

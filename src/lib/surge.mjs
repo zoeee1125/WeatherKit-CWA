@@ -9,6 +9,15 @@
  */
 export const DEFAULT_TIMEOUT_SECONDS = 5;
 
+/**
+ * 對 CWA、環境部與 QPESUMS 的單次請求逾時（秒）。
+ * 一次刷新最多有十幾個請求，且 response 腳本整體只有 20 秒（排隊時間也算在內），
+ * 單次請求拖到 20 秒就等於整支腳本被終止；6 秒夠一般的網路抖動，慢過頭的來源則放棄、保留 Apple 原值。
+ * Per-request timeout, in seconds, for CWA, MOENV and QPESUMS. One refresh issues up to a dozen
+ * requests under a 20 s script limit, so a request left to run for 20 s would take the whole script down.
+ */
+export const UPSTREAM_TIMEOUT_SECONDS = 6;
+
 /***************** 遮蔽 *****************/
 
 const secrets = new Set();

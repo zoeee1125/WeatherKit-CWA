@@ -1,4 +1,4 @@
-import { Console, httpRequest } from "../lib/surge.mjs";
+import { Console, httpRequest, UPSTREAM_TIMEOUT_SECONDS } from "../lib/surge.mjs";
 import AirQualityScale from "./AirQualityScale.mjs";
 
 /**
@@ -246,7 +246,7 @@ export default class AirQuality {
         url.searchParams.set("limit", "1000");
         Console.info("☑️ AirQuality.#Fetch");
         try {
-            const response = await httpRequest({ url: url.toString(), headers: { Accept: "application/json" }, timeout: 20 });
+            const response = await httpRequest({ url: url.toString(), headers: { Accept: "application/json" }, timeout: UPSTREAM_TIMEOUT_SECONDS });
             const body = JSON.parse(response?.body ?? "[]");
             if (!Array.isArray(body)) {
                 Console.error("AirQuality.#Fetch", `unexpected payload: ${String(response?.body ?? "").slice(0, 200)}`);

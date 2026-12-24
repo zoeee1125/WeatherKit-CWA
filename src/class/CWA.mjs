@@ -1,4 +1,4 @@
-import { Console, httpRequest } from "../lib/surge.mjs";
+import { Console, httpRequest, UPSTREAM_TIMEOUT_SECONDS } from "../lib/surge.mjs";
 import { COUNTIES, STATIONS, TOWNSHIPS } from "../function/cwaLocations.mjs";
 
 /**
@@ -393,7 +393,7 @@ export default class CWA {
         }
         Console.info("☑️ CWA.#Get", dataset);
         try {
-            const response = await httpRequest({ url: url.toString(), headers: { Accept: "application/json" }, timeout: 20 });
+            const response = await httpRequest({ url: url.toString(), headers: { Accept: "application/json" }, timeout: UPSTREAM_TIMEOUT_SECONDS });
             const body = JSON.parse(response?.body ?? "{}");
             if (response?.ok === false || String(body?.success ?? "").toLowerCase() !== "true") {
                 Console.error("CWA.#Get", `upstreamStatus: ${response?.statusCode ?? response?.status}`, JSON.stringify(body).slice(0, 300));
@@ -684,7 +684,10 @@ export default class CWA {
             Console.info("✅ CWA.Daily", "Unavailable");
             return;
         }
-        const forecast = await this.#Forecast();
+        // 鄉鎮預報與日出日沒、月出月沒互不相依，同時發出；兩者都有記憶，不會重複請求。
+        // The township forecast and the sun/moon tables do not depend on each other, so they are
+        // requested together; both are memoised, so nothing is fetched twice.
+        const [forecast, sunMoon] = await Promise.all([this.#Forecast(), this.#SunMoon()]);
         const weekly = CWA.#DailyElements;
         const hourly = CWA.#HourlyElements;
         const day7 = forecast?.[this.location.day7];
@@ -693,7 +696,6 @@ export default class CWA {
             return;
         }
         const day3 = forecast?.[this.location.day3];
-        const sunMoon = await this.#SunMoon();
 
         // 以地方時分日，並依區塊開始時間判斷白天（06:00–18:00）或夜間。
         // Group blocks by local day and classify them as daytime (06:00–18:00) or overnight.

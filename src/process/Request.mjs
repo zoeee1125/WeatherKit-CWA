@@ -3,9 +3,14 @@ import CWA from "../class/CWA.mjs";
 import WeatherAlerts from "../class/WeatherAlerts.mjs";
 import parseWeatherKitURL from "../function/parseWeatherKitURL.mjs";
 import setENV from "../function/setENV.mjs";
+import { SLOT_DEADLINE_SECONDS, withDeadline } from "../lib/slot.mjs";
 import { Console, StoreKeys, writeStore } from "../lib/surge.mjs";
 /***************** 處理流程 *****************/
-export async function Request($request) {
+/**
+ * @param {object} $request Surge 的 `$request` / Surge `$request`.
+ * @param {{deadlineMs?: number}} [options] 測試用：覆寫警特報路徑的截止時間（毫秒）/ Test hook: override the weatherAlerts deadline in milliseconds.
+ */
+export async function Request($request, options = {}) {
     // 建構回覆資料
     let $response = undefined;
     // 解析網址
@@ -71,7 +76,7 @@ export async function Request($request) {
                     // 路徑判斷
                     switch (url.pathname) {
                         case "/api/v1/weatherAlerts": {
-                            $response = await GetWeatherAlerts(url.searchParams.get("ids")?.trim(), parameters, Settings, $request.headers);
+                            $response = await GetWeatherAlerts(url.searchParams.get("ids")?.trim(), parameters, Settings, $request.headers, options?.deadlineMs ?? SLOT_DEADLINE_SECONDS * 1000);
                             break;
                         }
                         default:
@@ -141,9 +146,11 @@ function RememberLocation(parameters) {
  * @param {ReturnType<typeof parseWeatherKitURL>} parameters - WeatherKit 請求參數
  * @param {import('../types').Settings} Settings - 設定物件
  * @param {Record<string, string>} headers - 請求標頭
+ * @param {number} deadlineMs - 整體截止時間（毫秒）；此腳本的模組逾時是 20 秒，查詢縣市再抓特報最多兩跳，
+ *     超過截止時間就回 Apple 相容的空陣列，不讓腳本被終止
  * @returns {Promise<object>} 天氣警特報回應
  */
-async function GetWeatherAlerts(identifier, parameters, Settings, headers) {
+async function GetWeatherAlerts(identifier, parameters, Settings, headers, deadlineMs) {
     let body = [];
     try {
         // 只有座標形式的識別碼能對應到中央氣象署的鄉鎮範圍。
@@ -154,7 +161,14 @@ async function GetWeatherAlerts(identifier, parameters, Settings, headers) {
                     case "CWA": {
                         Console.info("☑️ CWA.WeatherAlert", `ids: ${identifier}`);
                         const cwa = new CWA(parameters, Settings?.API?.CWA?.Token);
-                        const source = await cwa.WeatherAlert();
+                        const outcome = await withDeadline(() => cwa.WeatherAlert(), deadlineMs);
+                        if (outcome.status !== "ok") {
+                            // 逾時或失敗：維持 Apple 相容的空陣列，晚到的結果不再使用。
+                            // Timed out or failed: keep the Apple-compatible empty array; a late result is ignored.
+                            Console.warn("CWA.WeatherAlert", outcome.status === "timeout" ? `超過 ${deadlineMs} ms 的截止時間 / missed the ${deadlineMs} ms deadline` : String(outcome.error?.message ?? outcome.error));
+                            break;
+                        }
+                        const source = outcome.value;
                         body = WeatherAlerts.Build(source, {
                             attributionUrl: source?.metadata?.attributionUrl ?? "https://www.cwa.gov.tw/V8/C/P/Warning.html",
                             identifier: `${parameters.latitude},${parameters.longitude}`,

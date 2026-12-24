@@ -10,10 +10,15 @@ import parseWeatherKitURL from "../function/parseWeatherKitURL.mjs";
 import providerNameToLogo from "../function/providerNameToLogo.mjs";
 import setENV from "../function/setENV.mjs";
 import shouldReplaceWeather from "../function/shouldReplaceWeather.mjs";
-import { cloneData } from "../lib/slot.mjs";
+import { cloneData, SLOT_DEADLINE_SECONDS, withDeadline } from "../lib/slot.mjs";
 import { Console } from "../lib/surge.mjs";
 /***************** 處理流程 *****************/
-export async function Response($request, $response) {
+/**
+ * @param {object} $request Surge 的 `$request` / Surge `$request`.
+ * @param {object} $response Surge 的 `$response` / Surge `$response`.
+ * @param {{slotDeadlineMs?: number}} [options] 測試用：覆寫每個資料槽的截止時間（毫秒）/ Test hook: override the per-slot deadline in milliseconds.
+ */
+export async function Response($request, $response, options = {}) {
     // 解析網址
     const url = new URL($request.url);
     Console.info(`url: ${url.toJSON()}`);
@@ -99,10 +104,11 @@ export async function Response($request, $response) {
                                     country: parameters.country,
                                 };
 
-                                // 每個資料槽各自執行；拋例外的槽保留 Apple 原值，其餘照常編碼。
-                                // Every slot runs on its own; a slot that throws keeps Apple's value while the
-                                // rest are encoded as usual.
-                                await Promise.all(dataSets.map(dataSet => RunSlot(dataSet, body, Settings, enviroments)));
+                                // 每個資料槽各自在截止時間內執行；逾時或拋例外的槽保留 Apple 原值，其餘照常編碼。
+                                // Every slot runs under its own deadline; a slot that times out or throws keeps
+                                // Apple's value while the rest are encoded as usual.
+                                const slotDeadlineMs = options?.slotDeadlineMs ?? SLOT_DEADLINE_SECONDS * 1000;
+                                await Promise.all(dataSets.map(dataSet => RunSlot(dataSet, body, Settings, enviroments, slotDeadlineMs)));
                                 rawBody = WeatherKit2.encode(ByteBuffer, body);
                                 break;
                             }
@@ -145,25 +151,33 @@ const SlotInjectors = {
  * 處理單一資料槽。
  * Process one data slot.
  *
- * - 處理函式拿到的是複本：就地修改不會碰到 Apple 的原值，失敗時 `body` 不受影響。
- * - 只有成功完成、且有結果時才寫回 `body`；拋例外（同步或非同步）的槽保留 Apple 原值。
+ * - 處理函式拿到的是複本：就地修改不會碰到 Apple 的原值，失敗或逾時時 `body` 不受影響。
+ * - 只有在截止時間內成功完成、且有結果時才寫回 `body`；逾時或拋例外的槽保留 Apple 原值，
+ *   晚到的結果沒有任何路徑可以再改動 `body`（`withDeadline` 只回報第一個結果）。
  * - 沒有原始資料槽時，結果為 undefined 就不建立 key，否則編碼器會收到非物件而失敗。
  * The handler works on a copy, so in-place edits never touch Apple's value. `body` is written only
- * when the handler succeeds with a result; a slot that throws (synchronously or not) keeps Apple's value.
+ * when the handler finishes within the deadline with a result; a late result has no way back into it.
  * @param {string} dataSet 資料集名稱 / Data set name.
  * @param {Record<string, any>} body 解碼後的資料 / Decoded payload.
  * @param {import('../types').Settings} Settings 設定 / Settings.
  * @param {any} enviroments 環境 / Environments.
+ * @param {number} deadlineMs 截止時間（毫秒）/ Deadline in milliseconds.
  * @returns {Promise<void>}
  */
-async function RunSlot(dataSet, body, Settings, enviroments) {
+async function RunSlot(dataSet, body, Settings, enviroments, deadlineMs) {
     const inject = SlotInjectors[dataSet];
     if (!inject) return;
-    try {
-        const injected = await inject(cloneData(body[dataSet]), Settings, enviroments);
-        if (injected !== undefined) body[dataSet] = injected;
-    } catch (error) {
-        Console.error("Response", `${dataSet} 處理失敗，保留 Apple 原值 / ${dataSet} failed; Apple's value is kept`, error?.stack ?? error?.message ?? String(error));
+    const outcome = await withDeadline(() => inject(cloneData(body[dataSet]), Settings, enviroments), deadlineMs);
+    switch (outcome.status) {
+        case "ok":
+            if (outcome.value !== undefined) body[dataSet] = outcome.value;
+            break;
+        case "timeout":
+            Console.warn("Response", `${dataSet} 超過 ${deadlineMs} ms 的截止時間，保留 Apple 原值 / ${dataSet} missed its ${deadlineMs} ms deadline; Apple's value is kept`);
+            break;
+        default:
+            Console.error("Response", `${dataSet} 處理失敗，保留 Apple 原值 / ${dataSet} failed; Apple's value is kept`, outcome.error?.stack ?? outcome.error?.message ?? String(outcome.error));
+            break;
     }
 }
 

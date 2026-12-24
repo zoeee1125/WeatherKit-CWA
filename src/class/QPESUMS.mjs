@@ -1,4 +1,4 @@
-import { Console, httpRequest } from "../lib/surge.mjs";
+import { Console, httpRequest, UPSTREAM_TIMEOUT_SECONDS } from "../lib/surge.mjs";
 
 /**
  * 中央氣象署 QPESUMS 雷達定量降水預報。
@@ -180,7 +180,7 @@ export default class QPESUMS {
      */
     static async Resolve(url) {
         try {
-            const response = await httpRequest({ url, "auto-redirect": false, timeout: 20 });
+            const response = await httpRequest({ url, "auto-redirect": false, timeout: UPSTREAM_TIMEOUT_SECONDS });
             const status = Number(response?.status ?? 0);
             if (status >= 300 && status < 400) {
                 const location = response?.headers?.location ?? response?.headers?.Location;
@@ -203,7 +203,7 @@ export default class QPESUMS {
      * @returns {Promise<string>}
      */
     static async #FetchRange(url, start, end) {
-        const response = await httpRequest({ url, headers: { Range: `bytes=${start}-${end}` }, timeout: 20 });
+        const response = await httpRequest({ url, headers: { Range: `bytes=${start}-${end}` }, timeout: UPSTREAM_TIMEOUT_SECONDS });
         if (!response?.ok) {
             Console.warn("QPESUMS.FetchRange", `HTTP ${response?.status ?? "?"}`);
             return "";

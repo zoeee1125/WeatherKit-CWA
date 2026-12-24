@@ -65,10 +65,11 @@ async function respond({ latitude, longitude, country, settings = {} }) {
 }
 
 const moenvRequests = urls => urls.filter(url => url.includes("data.moenv.gov.tw"));
+const datasets = urls => moenvRequests(urls).map(url => new URL(url).pathname.split("/").at(-1)).sort();
 
-test("control: Taiwan coordinates request MOENV once and replace the air quality", async () => {
+test("control: Taiwan coordinates request the live and history datasets and replace the air quality", async () => {
     const { urls, airQuality } = await respond({ latitude: 25.033, longitude: 121.5654, country: "TW" });
-    assert.equal(moenvRequests(urls).length, 1);
+    assert.deepEqual(datasets(urls), ["aqx_p_432", "aqx_p_488"]);
     assert.equal(airQuality?.index, 55);
     assert.equal(airQuality?.metadata?.providerName, "環境部");
 });
@@ -93,5 +94,5 @@ test("coordinates outside Taiwan never send a request to MOENV", async () => {
 
 test("an offshore Taiwan location such as Kinmen still counts as Taiwan", async () => {
     const { urls } = await respond({ latitude: 24.4493, longitude: 118.3767, country: "TW" });
-    assert.equal(moenvRequests(urls).length, 1);
+    assert.deepEqual(datasets(urls), ["aqx_p_432", "aqx_p_488"]);
 });

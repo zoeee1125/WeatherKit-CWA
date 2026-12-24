@@ -17,6 +17,9 @@ export default class AirQuality {
 
     static Endpoint = "https://data.moenv.gov.tw/api/v2/aqx_p_432";
 
+    /** 每小時歷史資料（`AQX_P_488`），用來和昨天同一小時比較。 / Hourly history, for the day-over-day trend. */
+    static HistoryEndpoint = "https://data.moenv.gov.tw/api/v2/aqx_p_488";
+
     /** 使用的標準名稱 / Scale identifier（含修訂版號，供 App 快取破版用）。 */
     static Scale = AirQualityScale.RequestName;
 
@@ -157,7 +160,8 @@ export default class AirQuality {
             Console.info("✅ AirQuality.Current", "Unavailable");
             return;
         }
-        const record = this.useFixture ? AirQuality.#Fixture() : await this.#Nearest();
+        // 兩個請求並行，歷史資料不增加等待時間的上限。 / Run both at once so the history adds no extra wait budget.
+        const [record, history] = this.useFixture ? [AirQuality.#Fixture(), []] : await Promise.all([this.#Nearest(), this.#History()]);
         if (!record) {
             Console.info("✅ AirQuality.Current", "No nearby station");
             return;
@@ -175,7 +179,7 @@ export default class AirQuality {
             ...(aqi === undefined ? {} : { index: aqi, categoryIndex: AirQuality.CategoryNumber(aqi) }),
             pollutants,
             ...(record.pollutant ? { primaryPollutant: AirQuality.#PollutantType(record.pollutant) } : {}),
-            previousDayComparison: "UNKNOWN",
+            previousDayComparison: AirQuality.#Trend(record, history),
             isSignificant: false,
         };
     }
@@ -200,6 +204,39 @@ export default class AirQuality {
             temporarilyUnavailable: false,
             sourceType,
         };
+    }
+
+    /**
+     * 和昨天同一測站、同一小時比較 AQI 等級；找不到就回 `UNKNOWN`。
+     * Compare the AQI level with the same station 24 hours earlier; `UNKNOWN` when there is no match.
+     * @param {object} record 目前的測站紀錄 / Current station record.
+     * @param {Array<object>} history 歷史紀錄 / History rows.
+     * @returns {"BETTER" | "SAME" | "WORSE" | "UNKNOWN"}
+     */
+    static #Trend(record, history) {
+        const hour = value => Math.floor(AirQuality.ToUnixSeconds(value) / 3600);
+        const target = hour(record.publishtime) - 24;
+        const previous = history.find(row => String(row?.siteid) === String(record.siteid) && hour(row?.datacreationdate) === target);
+        const now = AirQuality.CategoryNumber(AirQuality.ToAmount(record.aqi));
+        const before = AirQuality.CategoryNumber(AirQuality.ToAmount(previous?.aqi));
+        Console.info("AirQuality.#Trend", `rows: ${history.length}`, `level: ${before ?? "n/a"} -> ${now ?? "n/a"}`);
+        if (now === undefined || before === undefined) return "UNKNOWN";
+        if (now === before) return "SAME";
+        return now < before ? "BETTER" : "WORSE";
+    }
+
+    /**
+     * 取得昨天這個時段的全部測站紀錄。測站最多晚幾個小時發布，所以往前多抓幾個小時。
+     * Fetch every station's rows around this time yesterday, with slack for late publications.
+     * @returns {Promise<Array<object>>}
+     */
+    async #History() {
+        // 環境部的時間是臺灣時間（UTC+8）。 / MOENV timestamps are Taiwan time.
+        const local = hoursAgo => new Date(Date.now() + (8 - hoursAgo) * 3600 * 1000).toISOString().slice(0, 13).replace("T", " ") + ":00:00";
+        return this.#Query(AirQuality.HistoryEndpoint, {
+            fields: "siteid,aqi,datacreationdate",
+            filters: `datacreationdate,GR,${local(27)}|datacreationdate,LE,${local(23)}`,
+        });
     }
 
     /**
@@ -231,31 +268,45 @@ export default class AirQuality {
     }
 
     /**
-     * 呼叫環境部 API。
-     * Call the MOENV API.
+     * 取得所有測站的即時紀錄。
+     * Fetch the live records of every station.
      * @returns {Promise<Array<object>>}
      */
     async #Fetch() {
+        return this.#Query(AirQuality.Endpoint);
+    }
+
+    /**
+     * 呼叫環境部 API；任何失敗都回空陣列。
+     * Call the MOENV API; any failure yields an empty array.
+     * @param {string} endpoint 資料集網址 / Dataset URL.
+     * @param {Record<string, string>} [query] 額外查詢參數 / Extra query parameters.
+     * @returns {Promise<Array<object>>}
+     */
+    async #Query(endpoint, query = {}) {
         if (!this.token) {
-            Console.warn("AirQuality.#Fetch", "Missing API key");
+            Console.warn("AirQuality.#Query", "Missing API key");
             return [];
         }
-        const url = new URL(AirQuality.Endpoint);
+        const url = new URL(endpoint);
         url.searchParams.set("api_key", this.token);
         url.searchParams.set("format", "json");
         url.searchParams.set("limit", "1000");
-        Console.info("☑️ AirQuality.#Fetch");
+        for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value);
+        Console.info("☑️ AirQuality.#Query", url.pathname);
         try {
-            const response = await httpRequest({ url: url.toString(), headers: { Accept: "application/json" }, timeout: UPSTREAM_TIMEOUT_SECONDS });
+            // 空白以 %20 傳送，不依賴伺服器把 + 解成空白。 / Send spaces as %20 rather than rely on "+" decoding.
+            const response = await httpRequest({ url: url.toString().replace(/\+/g, "%20"), headers: { Accept: "application/json" }, timeout: UPSTREAM_TIMEOUT_SECONDS });
             const body = JSON.parse(response?.body ?? "[]");
-            if (!Array.isArray(body)) {
-                Console.error("AirQuality.#Fetch", `unexpected payload: ${String(response?.body ?? "").slice(0, 200)}`);
+            const records = Array.isArray(body) ? body : body?.records;
+            if (!Array.isArray(records)) {
+                Console.error("AirQuality.#Query", `unexpected payload: ${String(response?.body ?? "").slice(0, 200)}`);
                 return [];
             }
-            Console.info("✅ AirQuality.#Fetch", `records: ${body.length}`);
-            return body;
+            Console.info("✅ AirQuality.#Query", url.pathname, `records: ${records.length}`);
+            return records;
         } catch (error) {
-            Console.error(`AirQuality.#Fetch: ${error}`);
+            Console.error(`AirQuality.#Query ${url.pathname}: ${error}`);
             return [];
         }
     }

@@ -15,7 +15,7 @@ const trackedFiles = () => execFileSync("git", ["ls-files", "-z"], { cwd: root, 
 test("package.json 的版本與倉庫資訊", async () => {
     const pkg = await readJson("package.json");
     assert.equal(pkg.name, "weatherkit-cwa");
-    assert.equal(pkg.version, "4.0.0");
+    assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
     assert.equal(pkg.homepage, "https://github.com/zoeee1125/WeatherKit-CWA");
     assert.equal(pkg.repository.url, "https://github.com/zoeee1125/WeatherKit-CWA.git");
     assert.equal(pkg.license, "Apache-2.0");
@@ -57,10 +57,9 @@ test("README 有訂閱網址、三條遙測封鎖規則與全部模組參數", a
     for (const { name } of params) assert.ok(readme.includes(`\`${name}\``), name);
 });
 
-test("CHANGELOG 從 v4.0.0 開始，且是最新一筆", async () => {
-    const changelog = await readText("CHANGELOG.md");
-    assert.match(changelog, /^## v4\.0\.0$/m);
-    assert.equal(changelog.match(/^## v/gm).length, 1);
+test("CHANGELOG 從 v4.0.0 開始，之後的版本往上疊加", async () => {
+    const versions = [...(await readText("CHANGELOG.md")).matchAll(/^## v(\d+\.\d+\.\d+)$/gm)].map(match => match[1]);
+    assert.equal(versions.at(-1), "4.0.0");
 });
 
 test("GitHub Pages 使用的圖示仍在", async () => {

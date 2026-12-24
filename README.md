@@ -16,7 +16,9 @@
 ## 快速開始
 
 1. 在 Surge 啟用 HTTPS 解密（MITM）並信任 Surge 憑證；模組會把 `weatherkit.apple.com` 加入 MITM 主機名稱。
-2. 在 Surge → 模組 → 新增，貼上訂閱網址：
+2. 從 v3.x 升級的人：**先在 Surge 刪除舊模組**。舊模組會自動抓到新版腳本，但舊參數名稱已失效，授權碼會變成空值，天氣只顯示 Apple 原始資料且沒有任何提示。
+
+   在 Surge → 模組 → 新增，貼上訂閱網址：
 
    ```text
    https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/WeatherKit-CWA.sgmodule

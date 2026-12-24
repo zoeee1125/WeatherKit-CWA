@@ -2,6 +2,8 @@
 
 這是一次結構性重整的大版本。**升級需要重新訂閱模組並重新填寫授權碼**：模組參數與儲存鍵名都已更換，舊設定不會帶過來。
 
+請**先在 Surge 刪除舊模組**，再用下面的新網址訂閱。舊模組若留著，會自動抓到新版腳本但讀不到授權碼，天氣只顯示 Apple 原始資料且沒有任何提示。
+
 ### ⚠️ Breaking Changes
   * 只支援 Surge。移除 Loon、Quantumult X、Stash、Egern、Shadowrocket、Rewrite 版模組，以及 Cloudflare／Vercel／Hono 的部署。
   * 設定只來自模組參數（`#!arguments`），不再讀取 BoxJs 或 `$persistentStore` 裡的設定。參數名稱改為 `CWA_Token`、`MOENV_Token`、`Weather_Provider`、`WeatherAlerts_Provider`、`NextHour_Provider`、`RainAlert_Mode`、`AirQuality_Provider`、`AirQuality_CountryOverride`、`DataSets`、`LogLevel`。

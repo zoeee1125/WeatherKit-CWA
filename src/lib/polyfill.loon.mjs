@@ -369,7 +369,7 @@ function percentEncodeSet(value, shouldEncode) {
 
 // C0 控制字元、空白與非 ASCII 一律編碼（percentEncodeSet 處理），下面只列額外的字元。
 const encodeQuery = (value, special) => percentEncodeSet(value, byte => byte === 0x22 || byte === 0x23 || byte === 0x3c || byte === 0x3e || (special && byte === 0x27));
-const encodePath = value => percentEncodeSet(value, byte => byte === 0x22 || byte === 0x23 || byte === 0x3c || byte === 0x3e || byte === 0x3f || byte === 0x60 || byte === 0x7b || byte === 0x7d);
+const encodePath = value => percentEncodeSet(value, byte => byte === 0x22 || byte === 0x23 || byte === 0x3c || byte === 0x3e || byte === 0x3f || byte === 0x5e || byte === 0x60 || byte === 0x7b || byte === 0x7d);
 const encodeFragment = value => percentEncodeSet(value, byte => byte === 0x22 || byte === 0x3c || byte === 0x3e || byte === 0x60);
 const encodeUserinfo = value => percentEncodeSet(value, byte => [0x22, 0x23, 0x3c, 0x3e, 0x3f, 0x60, 0x7b, 0x7d, 0x2f, 0x3a, 0x3b, 0x3d, 0x40, 0x5b, 0x5c, 0x5d, 0x5e, 0x7c].includes(byte));
 

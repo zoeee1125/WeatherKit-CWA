@@ -13,18 +13,25 @@
  */
 
 const NAME_PATTERN = /^[A-Za-z0-9_]+$/;
-// `select` 的候選值以逗號分隔、以雙引號包住；Loon 文件沒有寫跳脫規則，所以候選值不可含這些字元。
-const FORBIDDEN_IN_VALUE = /[,:="]/;
+// `select` 的候選值以逗號分隔、以雙引號包住；Loon 文件沒有寫跳脫規則，所以候選值不可含這些字元，也不可含空白或換行。
+const FORBIDDEN_IN_VALUE = /[,:="\s]/;
 
 /**
- * Loon 用的選項值：空字串的選項改用 `loonValue`。
- * @param {{ value: string, loonValue?: string }} option
+ * Loon 的 `select` 以候選值當選項，而 Loon 文件（Plugin.md「[Argument]」）沒有說明空字串能不能當候選值。
+ * config/params.mjs 裡 `value` 為空字串的選項（AirQuality_CountryOverride 的「不覆寫」）在 Loon 改用這個非空代號，
+ * 執行時再由 src/lib/settings.loon.mjs 換回空字串。這個對應只放在 Loon 專用的檔案，不放進 params.mjs：
+ * params.mjs 會被打包進 Surge 的 bundle，Surge 的產物不能因為 Loon 而改變。
+ */
+export const LOON_EMPTY_OPTION = "None";
+
+/**
+ * Loon 用的選項值：空字串的選項改用 {@link LOON_EMPTY_OPTION}。
+ * @param {{ value: string }} option
  * @returns {string}
  */
 export function loonOptionValue(option) {
-    const value = option.value === "" ? option.loonValue : (option.loonValue ?? option.value);
-    if (typeof value !== "string" || value === "") throw new Error(`選項 ${JSON.stringify(option.value)} 是空字串，必須提供非空的 loonValue`);
-    if (FORBIDDEN_IN_VALUE.test(value)) throw new Error(`Loon 選項值 ${JSON.stringify(value)} 不可含 , : = "`);
+    const value = option.value === "" ? LOON_EMPTY_OPTION : option.value;
+    if (FORBIDDEN_IN_VALUE.test(value)) throw new Error(`Loon 選項值 ${JSON.stringify(value)} 不可含 , : = " 或空白`);
     return value;
 }
 

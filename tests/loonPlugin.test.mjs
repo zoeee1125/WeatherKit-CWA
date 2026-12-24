@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { loonArguments } from "../config/loon.mjs";
+import { LOON_EMPTY_OPTION, loonArguments, loonOptionValue } from "../config/loon.mjs";
 import { params } from "../config/params.mjs";
 import { buildPlugin, loonText } from "../scripts/build-plugin.mjs";
 import { SLOT_DEADLINE_SECONDS } from "../src/lib/slot.mjs";
@@ -138,12 +138,8 @@ test("[Argument]：select 的第一個候選值是預設值，且候選值與 pa
     for (const param of params.filter(item => item.type === "enum")) {
         const values = candidates(param.name);
         const expectedDefault = param.options.find(option => option.value === param.default);
-        assert.equal(values[0], expectedDefault.loonValue ?? expectedDefault.value, `${param.name} 預設值排第一`);
-        assert.deepEqual(
-            [...values].sort(),
-            param.options.map(option => option.loonValue ?? option.value).sort(),
-            param.name,
-        );
+        assert.equal(values[0], loonOptionValue(expectedDefault), `${param.name} 預設值排第一`);
+        assert.deepEqual([...values].sort(), param.options.map(loonOptionValue).sort(), param.name);
         assert.ok(parsed[param.name].positional.every(value => /^"[^",:=]+"$/.test(value)), "候選值都加雙引號且非空");
         for (const value of values) assert.ok(parsed[param.name].keyed.desc.includes(value), `${param.name} 的 desc 說明 ${value}`);
     }
@@ -176,9 +172,11 @@ test("[Rule]：沿用 Surge 的三條遙測封鎖規則，另加只針對 weathe
     const surgeRules = surge.Rule.map(line => line.replace(/,extended-matching$/, ""));
     assert.equal(surgeRules.length, 3);
     assert.deepEqual(loon.Rule.slice(0, 3), surgeRules);
-    assert.deepEqual(loon.Rule.slice(3), ["AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT"]);
+    // QUIC 用 REJECT-NO-DROP：Policy.md 寫普通的 REJECT 反覆命中時 Loon 可能自動改成 REJECT-DROP（靜默丟棄），
+    // 那樣 App 就得等 QUIC 逾時才會改走 TCP；-NO-DROP 版本保留原本的拒絕行為（對可回包的 IPv4 首包回 ICMP 連接埠不可達）。
+    assert.deepEqual(loon.Rule.slice(3), ["AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP"]);
     // 插件規則只能用 DIRECT、REJECT 系列與 PROXY（Plugin.md「插件規則可用策略」）。
-    for (const rule of loon.Rule) assert.match(rule, /,(REJECT|REJECT-DROP)\)?$/, rule);
+    for (const rule of loon.Rule) assert.match(rule, /,(REJECT-NO-DROP|REJECT-DROP)\)?$/, rule);
     // 沒有寬泛的 QUIC 或 UDP 封鎖。
     assert.doesNotMatch(plugin, /^PROTOCOL,/m);
     assert.doesNotMatch(plugin, /DEST-PORT|GEOIP|IP-CIDR/);
@@ -287,14 +285,21 @@ test("模板每個 @@記號@@ 都有對應的值，產生器拒絕不一致的�
     assert.throws(() => build({ template: template.replace("timeout=30", "timeout=${Nope}") }), /未宣告的參數 \$\{Nope\}/);
     assert.throws(() => build({ template: template.replaceAll("@@SCRIPT_ARGUMENT@@", '"mode=1"') }), /沒有被模板用到/);
     assert.throws(() => build({ pkg: { ...pkg, homepage: "" } }), /homepage/);
-    // 空字串選項必須有 loonValue。
-    const broken = structuredClone(params);
-    delete broken.find(param => param.name === "AirQuality_CountryOverride").options.find(option => option.value === "").loonValue;
-    assert.throws(() => build({ params: broken }), /loonValue/);
-    // 候選值不可含會破壞 [Argument] 語法的字元。
-    const unsafe = structuredClone(params);
-    unsafe.find(param => param.name === "AirQuality_CountryOverride").options.find(option => option.value === "").loonValue = 'a,"b';
-    assert.throws(() => build({ params: unsafe }), /不可含/);
+    // 空字串選項在 Loon 以 LOON_EMPTY_OPTION 代表；若另一個選項也叫這個名字就會混淆，必須擋下。
+    const colliding = structuredClone(params);
+    colliding.find(param => param.name === "AirQuality_CountryOverride").options.push({ value: LOON_EMPTY_OPTION, label: "撞名" });
+    assert.throws(() => build({ params: colliding }), /重複/);
+    // 候選值不可含會破壞 [Argument] 語法的字元（逗號、冒號、等號、雙引號、空白）。
+    for (const bad of ["a,b", "a:b", "a=b", 'a"b', "a b", "a\nb"]) {
+        const unsafe = structuredClone(params);
+        unsafe.find(param => param.name === "AirQuality_CountryOverride").options.push({ value: bad, label: "壞值" });
+        assert.throws(() => build({ params: unsafe }), /不可含/, JSON.stringify(bad));
+    }
+});
+
+test("空字串選項在 Loon 的候選值是 LOON_EMPTY_OPTION，其餘選項原樣輸出", () => {
+    assert.equal(loonOptionValue({ value: "" }), LOON_EMPTY_OPTION);
+    assert.equal(loonOptionValue({ value: "TW" }), "TW");
 });
 
 test("tag 與 desc 的文字處理：半形逗號與等號換全形、換行換空白、拒絕雙引號", () => {
@@ -307,9 +312,13 @@ test("README、docs/loon.md 與 CHANGELOG 涵蓋 Loon 的訂閱網址、每個�
     const guide = await readFile(new URL("../docs/loon.md", import.meta.url), "utf8");
     const changelog = await readFile(new URL("../CHANGELOG.md", import.meta.url), "utf8");
     assert.ok(readme.includes(`${releaseBase}/WeatherKit-CWA.plugin`));
-    assert.ok(readme.includes("AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT"));
+    assert.ok(readme.includes("AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP"));
+    assert.ok(guide.includes("AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP"));
     assert.ok(readme.includes("docs/loon.md"));
-    for (const { name } of loonArguments(params)) assert.ok(guide.includes(`\`${name}\``) || guide.includes(name), `docs/loon.md 沒有提到 ${name}`);
+    // 每個 Loon 參數都要以反引號包住的名稱出現在 docs/loon.md；DataSets 的開關若以「DataSets_<值>」成組描述也算。
+    for (const { name, param } of loonArguments(params)) {
+        assert.ok(guide.includes(`\`${name}\``) || guide.includes(`\`${param.name}_`), `docs/loon.md 沒有提到 ${name}`);
+    }
     for (const file of ["loon.request.bundle.js", "loon.response.bundle.js", "loon.notify.bundle.js", "WeatherKit-CWA.plugin"]) assert.ok(readme.includes(file), file);
     assert.match(changelog, /^## v4\.1\.0$/m);
     assert.equal(/^## v(\d+\.\d+\.\d+)$/m.exec(changelog)[1], pkg.version, "CHANGELOG 最上面一筆是目前的版本");

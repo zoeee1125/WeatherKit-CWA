@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loonArguments } from "../config/loon.mjs";
+import { loonArguments, loonOptionValue } from "../config/loon.mjs";
 import { params } from "../config/params.mjs";
 import { parseSettings as parseLoon } from "../src/lib/settings.loon.mjs";
 import { parseSettings as parseSurge } from "../src/lib/settings.mjs";
@@ -14,7 +14,7 @@ import { loonArgumentFor } from "./helpers/loon.mjs";
 const silent = { warn() {} };
 const SURGE_DEFAULTS = parseSurge(undefined, silent);
 
-/** 把 Surge 風格的 `{ 名稱: 值 }` 換成 Loon 物件（DataSets 陣列 → 每個資料集一個 switch，空字串選項 → loonValue）。 */
+/** 把 Surge 風格的 `{ 名稱: 值 }` 換成 Loon 物件（DataSets 陣列 → 每個資料集一個 switch，空字串選項 → LOON_EMPTY_OPTION）。 */
 function toLoon(values) {
     const result = loonArgumentFor({ LogLevel: "WARN" });
     for (const [name, value] of Object.entries(values)) {
@@ -22,7 +22,7 @@ function toLoon(values) {
         if (param.type === "list") {
             for (const option of param.options) result[`${name}_${option.value}`] = value.includes(option.value);
         } else if (param.type === "enum") {
-            result[name] = param.options.find(option => option.value === value).loonValue ?? value;
+            result[name] = loonOptionValue(param.options.find(option => option.value === value));
         } else {
             result[name] = value;
         }

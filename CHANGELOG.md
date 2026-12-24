@@ -8,9 +8,9 @@
   * 插件與 Surge 模組由同一份 `config/params.mjs` 產生（`scripts/build-plugin.mjs`、`scripts/build-module.mjs`）。
   * Loon 的 bundle 與 Surge 的由同一份原始碼建置，建置時換入 Loon 的平台轉接層：`$httpClient` 的逾時以毫秒送出並明確驗證 TLS 憑證、二進位回應自行解碼、`$notification.post` 與 `$done` 依 Loon 的簽章、`$argument` 當物件解析。
   * Loon 的 bundle 在載入時補上缺少的 `URL`、`URLSearchParams`、`TextEncoder`、`TextDecoder`（Loon 文件沒有承諾這些全域，也沒有 `engine=webview`）；Surge 的 bundle 不含這些程式碼。
-  * 插件的 `[Rule]` 沿用三條遙測封鎖規則，另加只針對 `weatherkit.apple.com` 的 QUIC 拒絕。
+  * 插件的 `[Rule]` 沿用三條遙測封鎖規則，另加只針對 `weatherkit.apple.com` 的 QUIC 拒絕（`REJECT-NO-DROP`，避免被自動降級成靜默丟棄）。
   * Release 發布前檢查 Surge 與 Loon 的八個檔案都存在。
-  * Surge 模組與三支 Surge 腳本不變：與上一版相比，只有建置日期不同。
+  * Surge 模組與三支 Surge 腳本的行為不變：與上一版相比，只有版本號與建置日期不同。
 
 ## v4.0.2
 

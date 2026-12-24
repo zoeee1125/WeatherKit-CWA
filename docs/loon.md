@@ -34,7 +34,7 @@
 
 - **`DataSets` 展開成六個開關。** `Plugin.md「[Argument]」` 只列出 `input`、`select`、`switch` 三種控制項，沒有多選。
 - **預設值排第一。** `select` 的第一個候選值就是預設值（`Plugin.md`），所以 `LogLevel` 的候選值順序是 `WARN` 在前。
-- **`AirQuality_CountryOverride` 的「不覆寫」叫 `None`。** Surge 用空字串表示不覆寫；Loon 文件沒有說明空字串能不能當候選值，所以改用非空的 `None`，腳本執行時再換回空字串（`config/params.mjs` 的 `loonValue`）。
+- **`AirQuality_CountryOverride` 的「不覆寫」叫 `None`。** Surge 用空字串表示不覆寫；Loon 文件沒有說明空字串能不能當候選值，所以改用非空的 `None`，腳本執行時再換回空字串（對應寫在 `config/loon.mjs` 的 `LOON_EMPTY_OPTION`；`config/params.mjs` 不動，因為它會被打包進 Surge 的腳本）。
 - **選項說明寫在 `desc`。** `select` 只有候選值、沒有說明文字（`Plugin.md`）。
 - **不新增資料源選擇器。** 天氣、警特報、未來一小時降水固定使用中央氣象署，與 Surge 一致。
 - **授權碼欄位沒有預設值。** `Plugin.md` 寫 `input` 的預設值可省略，`Script_script_v2.md「插件對象參數」` 寫沒有實際值的 `input` 傳給腳本時是 `null`。腳本把 `null` 當成空字串。
@@ -47,11 +47,11 @@
 DOMAIN,weather-analytics-events.apple.com,REJECT-DROP
 DOMAIN-SUFFIX,tthr.apple.com,REJECT-DROP
 DOMAIN,tether.edge.apple,REJECT-DROP
-AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT
+AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP
 ```
 
 - 前三條與 Surge 模組相同。Surge 版的 `extended-matching` 是 Surge 專有的寫法，Loon 文件沒有對應項目，所以拿掉；`DOMAIN-SUFFIX` 本來就涵蓋子網域（`Rule_domain_rule.md`）。`REJECT-DROP` 見 `Policy.md「拒絕策略」`：靜默丟棄。
-- 第四條只針對 `weatherkit.apple.com` 的 QUIC：`MitM.md` 沒有說明 Loon 的 MitM 是否攔截 HTTP/3，Surge 模組則依賴 Surge 預設封鎖 QUIC（見 CHANGELOG v4.0.0），所以 Loon 需要自己擋。用 `REJECT` 而不是 `REJECT-DROP`：`Policy.md` 寫 QUIC 的 `REJECT` 會對可回包的 IPv4 首包回 ICMP 連接埠不可達，App 能立刻改走 TCP，不必等逾時。協定規則與邏輯規則的最低版本是 Loon 3.1.7（`Rule_protocol_rule.md`、`Rule_logic_rule.md`）。
+- 第四條只針對 `weatherkit.apple.com` 的 QUIC：`MitM.md` 沒有說明 Loon 的 MitM 是否攔截 HTTP/3，Surge 模組則依賴 Surge 預設封鎖 QUIC（見 CHANGELOG v4.0.0），所以 Loon 需要自己擋。用 `REJECT-NO-DROP` 而不是 `REJECT-DROP` 或 `REJECT`：`Policy.md` 寫 QUIC 的 `REJECT` 會對可回包的 IPv4 首包回 ICMP 連接埠不可達，App 能立刻改走 TCP，不必等逾時；但同一份文件也寫普通的 `REJECT` 反覆命中後可能被自動降級成 `REJECT-DROP`（靜默丟棄），`-NO-DROP` 版本則維持拒絕行為。文件沒有說明 IPv6 的 QUIC 是否有快速失敗的機制。協定規則與邏輯規則的最低版本是 Loon 3.1.7（`Rule_protocol_rule.md`、`Rule_logic_rule.md`）。
 - 插件規則只能使用 `DIRECT`、`REJECT` 系列與 `PROXY`（`Plugin.md「插件規則可用策略」`）。
 
 ## 腳本

@@ -7,7 +7,7 @@ import { loonArguments, loonOptionValue } from "../../config/loon.mjs";
  * 插件的 Script 行以 `{${名稱}, ...}` 傳參數時，`$argument` 是物件，欄位值保留宣告的型別
  * （Script_script_v2.md「插件對象參數」、Plugin.md「[Argument]」）：
  * - `input`（`token`）：字串；使用者沒填時文件寫欄位值為 null → 當成空字串。
- * - `select`（`enum`）：字串，必須是候選值之一，否則用預設值並 warn。空字串選項以 `loonValue` 表示（config/params.mjs）。
+ * - `select`（`enum`）：字串，必須是候選值之一，否則用預設值並 warn。空字串選項以 `None` 表示（config/loon.mjs 的 LOON_EMPTY_OPTION）。
  * - `switch`（`list` 的每個選項）：布林。欄位不是布林（缺值或型別不對）時用該選項的預設值；型別不對才 warn。
  * - `$argument` 不是物件（含 undefined、null）時全部用預設值。文件寫「未配置參數時可能為 undefined 或 null」。
  *

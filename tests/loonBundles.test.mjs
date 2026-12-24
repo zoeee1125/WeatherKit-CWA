@@ -70,7 +70,7 @@ test("Loon bundle 沒有品牌字樣，也沒有 Surge 專屬或 Loon 文件沒�
         const calls = source.match(/clearTimeout\(/g) ?? [];
         const guarded = source.match(/typeof clearTimeout\s*(?:&&|\?)\s*clearTimeout\(/g) ?? [];
         assert.equal(calls.length, guarded.length, `${name}：每個 clearTimeout 呼叫都要先判斷 typeof`);
-        // 逾時以毫秒送給 Loon。
+        // $httpClient 的 insecure 預設是 true（Script_script_api.md），所以必須明確關掉。
         assert.match(source, /insecure:!1/, `${name}：明確驗證 TLS`);
     }
 });
@@ -318,7 +318,6 @@ test("cron：假的 QPESUMS 檔頭含中文（位元組偏移 ≠ 字元偏移�
     assert.equal(redirects.length, 2, "兩個資料集各一次不跟隨轉址的探測");
     assert.ok(redirects.every(call => call.options.url.includes(`Authorization=${CWA_TOKEN}`)));
     assertLogsSafe(result);
-    assert.match(result.logText, /Authorization=\*\*\*|已通知/);
 
     // 冷卻：同一場雨只通知一次；寫入的是明確的鍵，沒有呼叫 remove()。
     assert.ok(Number(JSON.parse(store.data.get("WeatherKitCWA.RainAlertCooldown"))) > 0);
@@ -326,6 +325,17 @@ test("cron：假的 QPESUMS 檔頭含中文（位元組偏移 ≠ 字元偏移�
     const again = await runLoonBundle("loon.notify", { argument: loonArgument(), http: createLoonHttp(fakeQpesums({ future: 2, past: 0 }).handler), store });
     assert.equal(again.notifications.length, 0);
     assert.deepEqual(again.calls, [[]]);
+});
+
+test("cron：QPESUMS 全部失敗時不通知、cron 仍恰好一次 $done()，日誌的授權碼已遮蔽", async () => {
+    const http = createLoonHttp(everythingFails);
+    const result = await runLoonBundle("loon.notify", { argument: loonArgument({ LogLevel: "ALL" }), http, store: seededStore() });
+    assert.deepEqual(result.calls, [[]]);
+    assert.equal(result.notifications.length, 0);
+    assert.ok(http.calls.length > 0, "有實際發出（假的）上游請求");
+    assert.ok(http.calls.every(call => call.options.url.includes(`Authorization=${CWA_TOKEN}`)), "請求本身帶著授權碼");
+    assertLogsSafe(result);
+    assert.match(result.logText, /Authorization=\*\*\*/, "失敗訊息確實被記錄，且授權碼已遮蔽");
 });
 
 test("cron：RainAlert_Mode=Weather、沒有位置、位置過期或天氣 App 剛更新過時都不發通知也不發請求", async () => {

@@ -130,6 +130,7 @@ const urls = [
     "https://example.com/a//b///c",
     "https://example.com/%7Euser/%2e%2e/x",
     "https://example.com/a?b'c\"d<e>f",
+    "https://example.com/x^y|z`{w}",
     "wss://example.com:443/socket",
 ];
 

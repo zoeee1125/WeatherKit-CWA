@@ -98,6 +98,17 @@ export default class AirQuality {
     }
 
     /**
+     * 解析 AQI 或濃度；缺值代碼與負值（-99 之類的缺值碼）都視為無效。
+     * Parse an AQI or a concentration; missing-value codes and negative values are invalid.
+     * @param {unknown} value 原始值 / Raw value.
+     * @returns {number | undefined}
+     */
+    static ToAmount(value) {
+        const numeric = AirQuality.ToNumber(value);
+        return numeric !== undefined && numeric >= 0 ? numeric : undefined;
+    }
+
+    /**
      * 解析環境部時間字串（`YYYY/MM/DD HH:mm:ss`，UTC+8）。
      * Parse a MOENV timestamp (`YYYY/MM/DD HH:mm:ss`, UTC+8).
      * @param {unknown} value 時間字串 / Timestamp.
@@ -151,7 +162,7 @@ export default class AirQuality {
             Console.info("✅ AirQuality.Current", "No nearby station");
             return;
         }
-        const aqi = AirQuality.ToNumber(record.aqi);
+        const aqi = AirQuality.ToAmount(record.aqi);
         const pollutants = AirQuality.#Pollutants(record);
         Console.info("✅ AirQuality.Current", `${record.sitename}(${record.siteid})`, `AQI: ${aqi ?? "n/a"}`, `distance: ${record.distance?.toFixed?.(1) ?? "n/a"} km`);
         return {
@@ -201,6 +212,10 @@ export default class AirQuality {
         if (!records.length) return;
         let nearest;
         for (const record of records) {
+            // 沒有有效 AQI 的測站（維護中、缺值碼、負值）不能代表這個地點，改選下一個最近的。
+            // A station without a valid AQI (under maintenance, sentinel, negative) cannot represent
+            // the location; fall through to the next nearest one.
+            if (AirQuality.ToAmount(record?.aqi) === undefined) continue;
             const latitude = AirQuality.ToNumber(record.latitude);
             const longitude = AirQuality.ToNumber(record.longitude);
             if (latitude === undefined || longitude === undefined) continue;
@@ -268,7 +283,7 @@ export default class AirQuality {
         ];
         const pollutants = [];
         for (const [pollutantType, key, units, factor] of mapping) {
-            const reading = AirQuality.ToNumber(record[key]);
+            const reading = AirQuality.ToAmount(record[key]);
             if (reading === undefined) continue;
             // 先放大再四捨五入到小數 3 位，避免 0.35 * 1000 = 350.00000000000006 這類浮點誤差。
             // Round after scaling to dodge float noise such as 0.35 * 1000 = 350.00000000000006.

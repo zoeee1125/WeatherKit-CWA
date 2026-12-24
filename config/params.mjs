@@ -9,7 +9,9 @@
  * - path：對應的 Settings 路徑。
  * - type：`enum`（單選）、`list`（多選，以 `|` 分隔）、`token`（自由字串，解析時去頭尾空白）。
  * - default：預設值；`list` 是陣列，`token` 是空字串。空字串（或空陣列）在 `#!arguments` 只寫名稱、不寫冒號。
- * - options：可選值與說明（`enum`、`list` 才有）。
+ * - options：可選值與說明（`enum`、`list` 才有）。`value` 為空字串的選項必須另給 `loonValue`：
+ *   Loon 的 `select` 以候選值當選項，Loon 文件（Plugin.md「[Argument]」）沒有說明空字串候選值，
+ *   所以 Loon 改用 `loonValue` 這個非空代號，執行時再由 src/lib/settings.loon.mjs 換回空字串。Surge 不讀這個欄位。
  * - title、description：寫進 `#!arguments-desc` 的說明。
  *
  * 預設值與可選值不得含逗號、冒號、等號、&、雙引號：
@@ -67,7 +69,7 @@ export const params = [
         default: "TW",
         options: [
             { value: "TW", label: "臺灣（TW）" },
-            { value: "", label: "不覆寫（沿用 Apple 送出的代碼）" },
+            { value: "", loonValue: "None", label: "不覆寫（沿用 Apple 送出的代碼）" },
             { value: "CN", label: "中國大陸（CN）" },
             { value: "JP", label: "日本（JP）" },
             { value: "US", label: "美國（US）" },

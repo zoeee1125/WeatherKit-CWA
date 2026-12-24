@@ -1,0 +1,21 @@
+WeatherKit-CWA
+
+This project is derived from the WeatherKit module of the NSRingo project:
+
+    https://github.com/NSRingo/WeatherKit
+
+and has been modified. The upstream work is licensed under the Apache License,
+Version 2.0 (see LICENSE). Its original authors include:
+
+    VirgilClyne  https://github.com/VirgilClyne
+    WordlessEcho https://github.com/WordlessEcho
+    001ProMax    https://github.com/001ProMax
+    hhh2210      https://github.com/hhh2210
+
+Modifications in this repository include: support for Taiwan Central Weather
+Administration (CWA) and Ministry of Environment data sources, removal of
+non-Surge platforms, a dependency-free Surge module generator, and direct use of
+the Surge scripting API.
+
+packages/weatherkit-schema contains Apple WeatherKit FlatBuffers bindings
+extracted from a published upstream bundle (Apache-2.0).

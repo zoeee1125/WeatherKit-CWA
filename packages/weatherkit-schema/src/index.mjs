@@ -2,8 +2,8 @@
  * Apple WeatherKit FlatBuffers 繫結。
  * Apple WeatherKit FlatBuffers bindings.
  *
- * 此檔案由 WeatherKit WeatherKit 的已釋出 bundle 抽出，保留原始壓縮識別碼以確保位元組層級行為一致。
- * Extracted from the published WeatherKit WeatherKit bundle; minified identifiers are kept verbatim so
+ * 此檔案由上游 WeatherKit 的已釋出 bundle 抽出，保留原始壓縮識別碼以確保位元組層級行為一致。
+ * Extracted from the published upstream WeatherKit bundle; minified identifiers are kept verbatim so
  * field offsets and enum values stay byte-identical.
  *
  * 來源 / Source: https://github.com/NSRingo/WeatherKit (Apache-2.0)

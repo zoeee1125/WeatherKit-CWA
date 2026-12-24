@@ -5,21 +5,22 @@
 ## 前置條件
 
 1. 在 <https://opendata.cwa.gov.tw/> 註冊會員，並在會員中心取得授權碼（形如 `CWA-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX`）。
-2. 使用 Surge 安裝 `WeatherKit` 模組，啟用 HTTPS 解密（MITM），並信任 Surge 憑證。
+2. 使用 Surge 安裝 `WeatherKit-CWA` 模組，啟用 HTTPS 解密（MITM），並信任 Surge 憑證。
 3. 請求座標必須能解析到臺灣地區的鄉鎮市區；距離最近的鄉鎮市區中心超過 50 km 時不會替換。
 
 ## 設定
 
-在 BoxJs 開啟 `WeatherKit`，設定以下項目：
+在 Surge 的模組參數設定以下項目（完整參數表見 [README](../README.md#模組參數)）：
 
-| 設定項 | 值 | 說明 |
+| 參數 | 值 | 說明 |
 | --- | --- | --- |
-| `[API] 中央氣象署授權碼` | 你的 CWA 授權碼 | 必填；留空時 CWA 資料源不可用 |
-| `[天氣] 資料源` | `中央氣象署（臺灣）` | 預設值；替換目前天氣、逐時與每日預報 |
-| `[天氣警特報] 資料源` | `中央氣象署（臺灣）` | 預設值；需要 CWA 警特報時設定 |
-| `[降雨通知] 通知方式` | `天氣 App 原生優先，排程補送` | 預設值；見下方「降雨通知」 |
+| `CWA_Token` | 你的 CWA 授權碼 | 必填；留空時 CWA 資料源不可用 |
+| `Weather_Provider` | `CWA` | 預設值；替換目前天氣、逐時與每日預報 |
+| `WeatherAlerts_Provider` | `CWA` | 預設值；需要 CWA 警特報時設定 |
+| `NextHour_Provider` | `CWA` | 預設值；補上未來一小時降水 |
+| `RainAlert_Mode` | `Auto` | 預設值；見下方「降雨通知」 |
 
-模組參數的鍵名分別為 `API.CWA.Token`、`Weather.Provider`、`WeatherAlerts.Provider`、`RainAlert.Mode`，效果與在 BoxJs 設定相同。
+設定只來自這些模組參數的預設值與你修改的值。
 
 ## 資料集對應
 
@@ -57,7 +58,7 @@
 
 ### 通知方式
 
-`RainAlert.Mode` 有三種值：
+`RainAlert_Mode` 有三種值：
 
 | 值 | 行為 |
 | --- | --- |
@@ -74,14 +75,14 @@
 - 降雨強度先按剩餘時間取比例，再攤到有雨的分鐘上。`future` 是「基準時刻起一小時」的累積量，窗口已經走掉的部分不重複計算，否則窗口只剩 36 分鐘時，0.6 毫米的整小時雨量會被放大成 1.0 毫米／小時。
 - 起雨時間超過窗口終點時視為「現在就在下雨」，不會把所有雨量塞進最後一分鐘。
 - 資料超過預報窗口（基準時刻已過 60 分鐘）時不再硬湊出一份預報，直接略過這個資料槽。
-- 起雨時間**一場雨只算一次**：`RainAnchor` 把第一次算出的時間存進 Storage，之後每次刷新都沿用，直到雨停滿 20 分鐘（約兩個 QPESUMS 報次）或冷卻的 90 分鐘到期才重算。每個地點分開記錄，關注列表中的多個城市不會互相覆蓋。若每次刷新都重取「現在 + 10 分鐘」，通知時間會跟著往後滑，系統可能永遠等不到那一刻。
+- 起雨時間**一場雨只算一次**：`RainAnchor` 把第一次算出的時間存進 `$persistentStore`，之後每次刷新都沿用，直到雨停滿 20 分鐘（約兩個 QPESUMS 報次）或冷卻的 90 分鐘到期才重算。每個地點各用一個鍵（`WeatherKitCWA.RainOnset.<緯度>_<經度>`），關注列表中的多個城市不會互相覆蓋；鍵名無法列舉，因此不會自動清理舊地點的記錄。若每次刷新都重取「現在 + 10 分鐘」，通知時間會跟著往後滑，系統可能永遠等不到那一刻。
 - 過去一小時已經有明顯雨量時視為「正在下雨」，不會再造出起雨轉折，也就不會發送「即將降雨」通知。
 - 原生通知的排定時機由 iOS 決定，背景更新被系統節流時可能延後；`Auto` 模式因此在 App 沒有更新時用排程補送。
 - 通知文案由系統依語言產生，模組無法自訂。
 
 ## 空氣品質
 
-臺灣的空氣品質由環境部發布，Apple 不提供，因此 `airQuality` 資料槽由模組自行補上：資料取自環境部環境資料開放平臺 `AQX_P_432`（空氣品質指標 AQI），以最近測站對應請求座標，需要會員 API key（`API.Environment.Token`）。
+臺灣的空氣品質由環境部發布，Apple 不提供，因此 `airQuality` 資料槽由模組自行補上：資料取自環境部環境資料開放平臺 `AQX_P_432`（空氣品質指標 AQI），以最近測站對應請求座標，需要會員 API key（模組參數 `MOENV_Token`）。
 
 模組同時注入一份**自建量表**（`TW.AQI.<修訂版號>`），因為天氣 App 要靠量表才知道指標怎麼分級、各級什麼顏色。幾個容易踩到的細節：
 
@@ -121,7 +122,7 @@ Apple 對臺灣**完全不回** `weatherAlerts` 資料槽，所以沒有「把�
 訂閱網址：
 
 ```text
-https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/WeatherKit.sgmodule
+https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/WeatherKit-CWA.sgmodule
 ```
 
 在 Surge → 模組 → 新增 → 貼上網址，即會以訂閱形式安裝並自動檢查更新。若要手動更新，在模組頁下拉重新整理即可。
@@ -131,9 +132,11 @@ https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/WeatherKit.
 本倉庫已把 Apple WeatherKit 的 FlatBuffers 綁定內嵌為本地套件 `packages/weatherkit-schema`，所有相依都來自公開 npm，因此不需要任何 GitHub Packages 憑證：
 
 ```bash
-npm install
-npm run build          # 產生 dist/request.bundle.js 與 dist/response.bundle.js
-npm run build:args     # 產生 dist/WeatherKit.sgmodule 等模組
+npm ci
+npm test               # 先建置，再執行 node --test tests/*.test.mjs
+npm run build          # 產生 dist/ 下的 request／response／notify 三個 bundle 與 WeatherKit-CWA.sgmodule
 ```
+
+模組由 `scripts/build-module.mjs` 依 `config/params.mjs` 產生，不依賴任何額外套件。
 
 推送 `vX.Y.Z` 標籤會觸發 GitHub Actions 建立 Release；`latest` 永遠指向最新的非預先發布版本，訂閱端因此會自動取得新內容。

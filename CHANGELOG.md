@@ -1,90 +1,27 @@
-## v3.5.7
+## v4.0.0
 
-### 🛠️ Bug Fixes
-  * `forecastNextHour` 的 `summary` 最後一段改用 `endTime: 0`，與 Apple 原生一致。Apple 對日本座標回的原始 `summary`／`condition` 都用 0 表示「一直到預報結束」，我們原本寫入實際結束時刻，等於憑空多出一個不存在的邊界。`condition` 早就這樣寫，這次把 `summary` 補齊。
-  * 警特報的日誌文案分得出「Apple 沒有這個資料槽」與「Apple 回了槽但內容是空的」。原本兩種情況都印 `No Apple weatherAlerts slot`，日本這種有槽但空的狀況會被誤讀成資料漏接。
+這是一次結構性重整的大版本。**升級需要重新訂閱模組並重新填寫授權碼**：模組參數與儲存鍵名都已更換，舊設定不會帶過來。
 
-### 🔄 Other Changes
-  * 新增 2 個迴歸測試：`summary` 末段的開放式結束時間（含整段無雨的情形），以及「濕分鐘強度不低於下雨門檻」這個不變量。
-  * 確認微量降水分級（`NO`，0～0.08 毫米／小時）在目前的產生流程裡不會被用到：強度是「剩餘雨量 ÷ 濕分鐘」，濕分鐘不可能多於剩餘分鐘，因此必然不低於 `RainThreshold`。已補上註解說明，避免日後誤以為 Apple 把 0.0969 判成 `CLEAR` 是因為門檻設錯。
+### ⚠️ Breaking Changes
+  * 只支援 Surge。移除 Loon、Quantumult X、Stash、Egern、Shadowrocket、Rewrite 版模組，以及 Cloudflare／Vercel／Hono 的部署。
+  * 設定只來自模組參數（`#!arguments`），不再讀取 BoxJs 或 `$persistentStore` 裡的設定。參數名稱改為 `CWA_Token`、`MOENV_Token`、`Weather_Provider`、`WeatherAlerts_Provider`、`NextHour_Provider`、`RainAlert_Mode`、`AirQuality_Provider`、`AirQuality_CountryOverride`、`DataSets`、`LogLevel`。
+  * `DataSets` 以 `|` 分隔，不再使用逗號；可選項目為 `airQuality`、`currentWeather`、`forecastDaily`、`forecastHourly`、`forecastNextHour`、`weatherAlerts`。
+  * 模組檔名改為 `WeatherKit-CWA.sgmodule`，訂閱網址為 `https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/WeatherKit-CWA.sgmodule`。
+  * 模組不再讀取其他模組的儲存鍵，因此 macOS 上原本借用其他模組記住的國家代碼來補 `country` 的行為已移除。
+  * 降雨起點的記錄改為每個地點一個鍵，不再限制保留地點數量（無法列舉鍵名，所以沒有「只留最近幾個」的清理）。
 
-## v3.5.6
-
-### 🛠️ Bug Fixes
-  * 未來一小時降水的預報窗口改以 QPESUMS 的資料基準時刻為準：窗口是「基準時刻 + 60 分鐘」，不是「現在 + 60 分鐘」。資料送達時基準時刻往往已經過了二十幾分鐘，原本的算法會把整小時的雨量攤到一段比資料涵蓋範圍更長的時間上，還在資料根本不涵蓋的分鐘裡畫出雨。
-  * 窗口結束之後的分鐘一律標為無雨，逐分鐘序列不再延續到「現在 + 60 分鐘」；「正在下雨」的雨也會在窗口結束時停止，時間軸因此會出現正確的 `STOP` 事件。
-  * 降雨強度不再重複計算已經過去的部分：`future` 是「基準時刻起一小時」的累積量，先按剩餘時間取比例，再攤到有雨的分鐘上。窗口只剩 36 分鐘時，0.6 毫米的整小時雨量會是 0.6 毫米／小時，而不是被放大成 1.0 毫米／小時。
-  * 起雨時間超過窗口終點時視為「現在就在下雨」，不再把所有雨量塞進最後一分鐘（原本會算出 36 毫米／小時的暴雨）。
-  * 資料超過預報窗口（基準時刻已過 60 分鐘）時不再硬湊出一份預報，直接略過這個資料槽，交給下一次請求。
-  * 空氣品質量表的漸層色標改用指標數值本身（0／50／100／150／200／300／500），原本寫成 0～1 的比例。天氣 App 是拿 AQI 數值直接在漸層上取色，比例寫法會讓所有色標擠在量表開頭，整條漸層塌成同一個顏色，指標因此沒有顏色區分。修訂版號 2 → 3，讓天氣 App 用新的網址重新抓取量表定義，繞過快取。
-
-### 🔄 Other Changes
-  * 新增 6 個預報窗口的迴歸測試：窗口終點、強度不重複計算、逐分鐘序列在窗口結束後轉為無雨、資料過期、缺少基準時刻的退回行為、起雨時間落在窗口之外。
-  * 新增 2 個空氣品質量表的迴歸測試：漸層色標必須落在量表數值範圍內、修訂版號變更要反映在注入的標準識別碼上。
-
-## v3.5.5
-
-### 🆕 New Features
-  * 天氣警特報改為自行建立 `weatherAlerts` 資料槽：Apple 對臺灣完全不回這個槽，原本的流程沒有可合併的目標，中央氣象署的警特報其實從未進入天氣 App。現在 `WeatherAlerts.BuildCollection()` 直接組出 FlatBuffer 形狀的完整集合（來源資訊、預警清單、穩定的預警 id），補進根資料表第 6 個 slot。
-  * 只有生效中的警特報才會補上資料槽；沒有警報時行為與 Apple 原樣一致，不會多出空的預警區塊。
-  * 中央氣象署 CAP 沒有 `significance`，改由嚴重度推導（`WARNING`／`ADVISORY`／`STATEMENT`），讓天氣 App 有級別可以分層顯示。
-
-### 🛠️ Bug Fixes
-  * 修正 `weatherAlerts` 的動作列舉對映：`allClear` 原本輸出 `ALL_CLEAR`，但 FlatBuffer 列舉是 `ALLCLEAR`，會編碼成 `NaN`。
-  * 警特報的來源資訊補齊語言、座標、有效期與更新時間，不再只有 `attributionUrl`；缺少這些欄位時，自行建立的集合會顯示不出來源與更新時間。
+### 🛠️ Changes
+  * 模組由不含相依套件的腳本 `scripts/build-module.mjs` 產生，參數定義集中在 `config/params.mjs`；產生過程有任何錯誤都以結束碼 1 失敗。
+  * 腳本直接使用 Surge 的 API（`$httpClient`、`$persistentStore`、`$notification`、`$done`），移除 `@nsnanocat/util` 與上游品牌名稱的 npm 套件相依。`@nsnanocat/flatbuffer-root` 仍然保留，它內部依賴 `@nsnanocat/util`，因此建置時以 `src/lib/util-shim.mjs` 取代，打包結果不含該套件。
+  * 每條路徑都只呼叫一次 `$done`；任何失敗都原樣放行 Apple 的資料。
+  * 所有 `$httpClient` 請求都明確指定逾時（秒），預設 5 秒。
+  * 日誌中不輸出授權碼；網址中的授權碼一律遮罩。
+  * 儲存鍵依用途分開（最後位置、降雨通知冷卻、每個地點的起雨時間），不再整包讀寫。
+  * 模組內容：每條腳本都明確指定 `engine=webview` 與逾時（回應 10～20 秒、排程 30 秒）、布林值一律寫 `true`、`weatherAlerts` 的比對改為 `[?&]ids=`。
+  * 移除 IP-ASN 加 QUIC 的規則：`auto-quic-block` 預設為開，且涵蓋 MITM 主機名稱，該規則多餘。
+  * 保留三條遙測封鎖規則：`weather-analytics-events.apple.com`、`tthr.apple.com`、`tether.edge.apple`。
+  * GitHub Actions 只留 `ci.yml`（推送 main 與 PR 時 `npm ci` 後 `npm test`）與 `release.yml`（推送 `vX.Y.Z` 標籤時以標籤版本建置、測試並發布 `dist/*`）；所有 action 鎖定到 commit SHA，只有發布步驟有寫入權限。
 
 ### 🔄 Other Changes
-  * 新增 `weatherAlerts` 自建集合的迴歸測試：形狀、列舉、時間單位、id 穩定性，以及缺少資料槽時的完整編碼往返。
-
-## v3.5.4
-
-### 🛠️ Bug Fixes
-  * 起雨時間改為「同一場雨只算一次」：新增 `RainAnchor`，把第一次算出的起雨時間存進 Storage，之後每次刷新都沿用，雨停滿 20 分鐘或冷卻的 90 分鐘到期才重算。原本每次刷新都重取「現在 + 10 分鐘」，通知時間會隨每次請求往後滑，系統可能永遠等不到那一刻。
-  * 起雨時間依地點分開記錄（座標兩位小數），關注列表中的多個城市不會互相覆蓋。
-
-### 🔄 Other Changes
-  * 新增 `RainAnchor` 迴歸測試：沿用、事件結束、地點隔離、保留上限。
-
-## v3.5.3
-
-### 🆕 New Features
-  * 降雨通知改由天氣 App 原生發出：`forecastNextHour` 現在依 Apple 的結構產生逐分鐘序列、降水段落與時間軸事件（`START`／`FIRST_AT`），天氣 App 因此能自行排定「未來一小時降水強度」通知，不必依賴排程腳本。原本整小時都標成「正在下雨」的資料沒有起雨時間，系統只會知道現在在下雨，不會發出「即將降雨」通知。
-  * 新增 `[降雨通知] 通知方式`（`RainAlert.Mode`）設定：`Auto`（原生優先，App 沒更新時由排程補送，預設）、`Weather`（只用原生通知）、`Cron`（只用排程通知）。
-
-### 🛠️ Bug Fixes
-  * 未來一小時降水的有效期改從現在起算（`現在 + 10 分鐘`），不再用 QPESUMS 觀測時間加十分鐘。觀測時間可能已經過了幾分鐘，資料送達時幾乎過期，天氣 App 會直接隱藏卡片與通知。
-
-### 🔄 Other Changes
-  * 排程腳本改為備援角色，並在日誌記錄通知方式與略過原因（冷卻中、天氣 App 剛更新）。
-  * 新增未來一小時降水的結構與編碼回歸測試。
-
-## v3.5.2 及更早
-
-### 🆕 New Features
-  * 全面改為中央氣象署（CWA）單一資料源：目前天氣、逐時預報、每日預報與天氣警特報都來自開放資料平台。使用前需填寫 `API.CWA.Token` 授權碼，設定方式見 [docs/cwa-provider.md](docs/cwa-provider.md)。
-  * 新增環境部（MOENV）空氣品質資料源與臺灣 AQI（`TW.AQI`）標準定義。以最近測站配對，最多 80 公里；需填寫 `API.Environment.Token`。
-  * 新增未來一小時降水預報：Apple 只對澳洲、愛爾蘭、日本、英國與美國提供這份資料，臺灣取不到。現在改用中央氣象署 QPESUMS 雷達定量降雨預報格點資料補上，取周圍 3×3 格點的最大值，讓天氣 App 顯示「接下來一小時」的降水卡片。可在 `[未來一小時降水] 資料源` 切換。
-
-### 🛠️ Bug Fixes
-  * 修復 Apple 未回傳 `weatherAlerts` 或 `currentWeather` 等資料槽時，注入流程對 `undefined` 賦值而中斷整個回應的問題。現在缺少資料槽會直接跳過該項。
-  * 修復正式版範本遺漏 `api.v1.airQualityScale` 請求規則，本地產生的臺灣 AQI 定義從未送達天氣 App，空氣品質卡片因此無法渲染。
-  * 修復模板中 `{{scriptParams}}` 被 Handlebars 做 HTML 轉義的問題。參數變成 `DataSets&#x3D;&quot;...&quot;` 後 Surge 的 `{{{變數}}}` 佔位符不會被替換，腳本完全拿不到模組參數，`LogLevel` 回退導致後續日誌消失、設定值也全部失效。
-  * 空氣品質標準的回應改為不快取（`no-store`），並在注入的標準識別碼帶上修訂版號，改版後天氣 App 會用新的網址重新取得，不必手動清快取。
-
-### 🔣 Dependencies
-  * 將 WeatherKit FlatBuffers 繫結從私有 `@nsringo/weatherkit` 改為倉庫內的 `packages/weatherkit-schema`，所有相依都來自公開 npm，建置不再需要 GitHub Packages 權限或任何金鑰。
-  * 將 FlatBuffer Root 處理器遷移至已發佈的 `@nsnanocat/flatbuffer-root@1.0.0`。
-
-### ‼️ Breaking Changes
-  * 移除彩雲天氣、和風天氣與 WAQI 資料源。未選擇的資料集一律保留 Apple 原始資料；空氣品質改由環境部提供，未來一小時降水改由中央氣象署提供。
-  * 移除 `Weather.Replace` 設定。中央氣象署只提供臺灣資料，選定該資料源且座標可解析為臺灣鄉鎮時即直接替換。
-  * 資料集預設值新增 `forecastNextHour`，並新增 `[未來一小時降水] 資料源` 設定項。
-
-### 🔄 Other Changes
-  * 設定介面、程式註解與專案文件全面改為繁體中文。
-  * 補充中央氣象署資料源的天氣現象、風向、時間解析、月相、時間序列、警報覆蓋率與設定項迴歸測試。
-  * 模組的 `script-path` 與工作流都指向本倉庫，Release 可自給自足。
-  * 模組與 bundle 改用固定的 `releases/latest/download/` 連結，訂閱一次後不必再隨版本重新安裝。
-  * Surge 與 Stash 的外置資源更新間隔由 24 小時改為 1 小時（`script-update-interval=3600`、`interval: 3600`），並利用 ETag 避免重複下載，新版本不必等一天才生效。
-  * 空氣品質卡片標題改為只顯示 `AQI`，不再帶上 `(TW)` 之類的國家後綴。
-  * 降雨通知的判定放寬：過去一小時只有微量飄雨（例如 0.25 毫米）時，不再被當成「已經在下雨」而略過接下來明顯變大的雨勢。現在分為「即將降雨」與「雨勢會變大」兩種通知，冷卻時間由 3 小時縮短為 90 分鐘。
+  * `npm test` 先建置再執行 `node --test`；新增針對模組參數替換、Surge API 包裝、儲存鍵、打包產物與 workflow 設定的測試。
+  * 新增 `NOTICE`，說明本專案衍生自上游並經過修改；保留 Apache-2.0 與原作者署名。

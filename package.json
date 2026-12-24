@@ -24,17 +24,16 @@
         "type": "git",
         "url": "https://github.com/zoeee1125/WeatherKit-CWA.git"
     },
-    "directories": {
-        "example": "example"
-    },
     "type": "module",
+    "engines": {
+        "node": ">=22.15"
+    },
     "workspaces": [
         "packages/*"
     ],
     "scripts": {
         "build": "rollup -c && node scripts/build-module.mjs",
-        "test": "npm run build && node --test tests/*.test.mjs",
-        "update": "npm update --save"
+        "test": "npm run build && node --test tests/*.test.mjs"
     },
     "browserslist": [
         "iOS >= 18"
@@ -49,5 +48,5 @@
         "flatbuffers": "^24.12.23",
         "weatherkit-schema": "file:packages/weatherkit-schema"
     },
-    "version": "3.5.1"
+    "version": "4.0.0"
 }

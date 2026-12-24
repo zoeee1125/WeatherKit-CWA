@@ -77,6 +77,26 @@ test("CWA treats missing-value codes as absent numbers", () => {
     assert.equal(CWA.ToNumber(30), 30);
 });
 
+test("CWA keeps real negative values and only drops explicit missing-value codes", () => {
+    // 寒流、山區的零下氣溫、露點與體感溫度都是真實資料。
+    // Sub-zero temperatures, dew points and apparent temperatures are real data.
+    for (const [text, expected] of [["-2.3", -2.3], ["-0.5", -0.5], ["-12", -12], ["-40", -40], [-3.5, -3.5], [" -7.25 ", -7.25]]) {
+        assert.equal(CWA.ToNumber(text), expected, String(text));
+    }
+    // 明確的缺值碼，含帶小數點的寫法。
+    // Explicit missing-value codes, including their decimal spellings.
+    for (const text of ["-99", "-99.0", "-98", "-98.00", "-990", "-999", "-999.0", "X", "x", "T", "t", "-", "--", " X "]) {
+        assert.equal(CWA.ToNumber(text), undefined, text);
+    }
+    assert.equal(CWA.ToNumber("0"), 0);
+    // 時間序列取值同樣保留負溫度。
+    // Timeline reads keep the negative temperature too.
+    const timeline = CWA.Timeline([{ StartTime: "2026-01-10T00:00:00+08:00", EndTime: "2026-01-10T03:00:00+08:00", ElementValue: [{ Temperature: "-2.3", DewPoint: "-99" }] }]);
+    const time = CWA.ToUnixSeconds("2026-01-10T01:00:00+08:00");
+    assert.equal(CWA.NumberAt(timeline, time, "Temperature"), -2.3);
+    assert.equal(CWA.NumberAt(timeline, time, "DewPoint"), undefined);
+});
+
 test("CWA derives dew point from temperature and humidity", () => {
     assert.ok(Math.abs(CWA.DewPoint(30, 70) - 23.9) < 0.2);
     assert.equal(CWA.DewPoint(undefined, 70), undefined);

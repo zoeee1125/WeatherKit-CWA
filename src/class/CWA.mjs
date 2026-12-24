@@ -236,16 +236,25 @@ export default class CWA {
     }
 
     /**
-     * 數值解析；氣象署缺值程式碼（X、T、-99、-98、-）視為無資料。
-     * Numeric parsing that treats CWA missing-value codes (X, T, -99, -98, -) as absent.
+     * 氣象署的數值缺值碼。只有這幾個負數代表「沒有資料」，其他負數（例如 -2.3 °C）都是真實資料。
+     * Numeric missing-value codes. Only these negatives mean "no data"; any other negative
+     * (for example -2.3 °C) is a real reading.
+     */
+    static #MissingNumbers = new Set([-99, -98, -990, -999]);
+
+    /**
+     * 數值解析；氣象署缺值程式碼（X、T、-、-99、-98、-990、-999）視為無資料，真正的負值保留。
+     * Numeric parsing that treats CWA missing-value codes (X, T, -, -99, -98, -990, -999) as absent
+     * and keeps genuine negative values.
      * @param {unknown} value 原始值 / Raw value.
      * @returns {number | undefined}
      */
     static ToNumber(value) {
         const text = String(value ?? "").trim();
-        if (!text || /^(?:[XxTt-]+|-\d+(?:\.\d+)?)$/.test(text)) return undefined;
+        if (!text || /^[XxTt-]+$/.test(text)) return undefined;
         const numeric = Number.parseFloat(text);
-        return Number.isFinite(numeric) ? numeric : undefined;
+        if (!Number.isFinite(numeric) || CWA.#MissingNumbers.has(numeric)) return undefined;
+        return numeric;
     }
 
     /**

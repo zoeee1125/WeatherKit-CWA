@@ -22,6 +22,9 @@
   * 保留三條遙測封鎖規則：`weather-analytics-events.apple.com`、`tthr.apple.com`、`tether.edge.apple`。
   * GitHub Actions 只留 `ci.yml`（推送 main 與 PR 時 `npm ci` 後 `npm test`）與 `release.yml`（推送 `vX.Y.Z` 標籤時以標籤版本建置、測試並發布 `dist/*`）；所有 action 鎖定到 commit SHA，只有發布步驟有寫入權限。
 
+### 🐛 Fixes
+  * 中央氣象署的缺值判斷只認明確的缺值碼（`-99`、`-98`、`-990`、`-999`、`X`、`T`、`-`）；真正的負值（例如 -2.3 °C 的氣溫、露點與體感溫度）會保留，不再被當成缺值而整小時消失。
+
 ### 🔄 Other Changes
   * `npm test` 先建置再執行 `node --test`；新增針對模組參數替換、Surge API 包裝、儲存鍵、打包產物與 workflow 設定的測試。
   * 新增 `NOTICE`，說明本專案衍生自上游並經過修改；保留 Apache-2.0 與原作者署名。

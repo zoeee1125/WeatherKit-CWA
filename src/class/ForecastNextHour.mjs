@@ -147,6 +147,18 @@ export default class ForecastNextHour {
         const forecastStart = now - (now % 60);
         const observationTime = ForecastNextHour.ToUnixSeconds(time);
         const willRain = future >= ForecastNextHour.RainThreshold;
+        // 過去一小時的資料取不到（請求失敗，或該格沒有有效值）時，無從得知這場雨是不是已經在下。
+        // 把「不知道」當成「沒在下雨」會讓一場正在下的雨被做成「即將下雨」的起雨轉折，
+        // 所以未來有雨時不建立起雨轉折（也不寫入起雨時間），這個資料槽留給下一次刷新。
+        // When the past hour cannot be read, there is no telling whether the rain is already falling.
+        // Treating "unknown" as "dry" would turn rain that has started into an "about to rain"
+        // transition, so no onset (and no stored anchor) is created while rain is forecast; the slot
+        // is left for the next refresh.
+        if (!Number.isFinite(past) && willRain) {
+            Console.warn("ForecastNextHour.NextHour", "過去一小時資料取得失敗，不建立起雨轉折 / Past-hour data unavailable; no rain onset is created");
+            Console.info("✅ ForecastNextHour.NextHour", "Past hour unknown");
+            return undefined;
+        }
         // 過去一小時已經有明顯雨量時視為「正在下雨」，不再製造起雨轉折，
         // 否則天氣 App 會對一場已經在下、使用者早就知道的雨再通知一次。
         // Rain in the past hour means it is already raining; no onset transition is created so the
@@ -439,7 +451,12 @@ export default class ForecastNextHour {
         // 未來一小時沒有明顯雨量就沒有提醒的必要。
         // Without meaningful rain in the coming hour there is nothing to report.
         if (future === undefined || future < ForecastNextHour.RainThreshold) return "NONE";
-        const previous = past ?? 0;
+        // 過去一小時的資料取不到就是「不知道」，不能當成沒雨：否則一場正在下的雨會被通知成
+        // 「即將下雨」。不知道時一律不通知。
+        // An unreadable past hour is "unknown", not "dry"; otherwise rain that is already falling
+        // would be announced as about to start. Stay quiet when unknown.
+        if (!Number.isFinite(past)) return "NONE";
+        const previous = past;
         // 過去一小時幾乎沒雨：這是「即將開始下雨」。
         // Almost no rain in the past hour: rain is about to start.
         if (previous < QPESUMS.MinimumRain) return "STARTING";

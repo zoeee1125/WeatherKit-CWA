@@ -95,8 +95,17 @@ test("過去一小時只有微量飄雨時，仍要提醒即將變大的雨勢",
 
 test("完全沒雨時判定為即將降雨", () => {
     assert.equal(ForecastNextHour.Decide(3.4, 0), "STARTING");
-    assert.equal(ForecastNextHour.Decide(3.4, undefined), "STARTING");
     assert.equal(ForecastNextHour.Decide(3.4, 0.05), "STARTING");
+});
+
+test("過去一小時的資料取不到時，不能當成沒下雨而通知", () => {
+    // 原本這裡斷言 Decide(3.4, undefined) 是 "STARTING"：資料取不到被當成「過去沒雨」，
+    // 一場正在下的雨就會被通知成「即將下雨」。取不到就是不知道，只能不通知。
+    // This used to assert "STARTING": a failed past-hour read was treated as "no rain", so a rain
+    // already falling was announced as about to start. Unknown means unknown; stay quiet.
+    assert.equal(ForecastNextHour.Decide(3.4, undefined), "NONE");
+    assert.equal(ForecastNextHour.Decide(50, undefined), "NONE");
+    assert.equal(ForecastNextHour.Decide(0.5, Number.NaN), "NONE");
 });
 
 test("雨勢持平或變小時不通知", () => {

@@ -412,6 +412,15 @@ async function InjectAirQuality(airQuality, Settings, enviroments) {
             Console.info("✅ InjectAirQuality", "Kept Apple data");
             return airQuality;
         case "Environment": {
+            // 環境部只有臺灣的測站：座標沒有解析到臺灣（以鄉鎮中心 50 公里內為準）就不送出請求，
+            // 否則在國外查天氣每次都白白多打一個 1000 筆的請求。
+            // MOENV only covers Taiwan: without coordinates that resolve to Taiwan (within 50 km of a
+            // township centre) no request is sent, so weather lookups abroad do not pay for a
+            // 1000-record download that cannot help.
+            if (!enviroments.cwa?.location) {
+                Console.info("✅ InjectAirQuality", "Not in Taiwan; kept Apple data");
+                return airQuality;
+            }
             const injected = await enviroments.airQuality.Current();
             if (!injected?.metadata || injected.metadata.temporarilyUnavailable) {
                 Console.info("✅ InjectAirQuality", "No replacement");

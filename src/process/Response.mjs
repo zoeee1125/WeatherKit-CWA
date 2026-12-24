@@ -10,6 +10,7 @@ import parseWeatherKitURL from "../function/parseWeatherKitURL.mjs";
 import providerNameToLogo from "../function/providerNameToLogo.mjs";
 import setENV from "../function/setENV.mjs";
 import shouldReplaceWeather from "../function/shouldReplaceWeather.mjs";
+import { cloneData } from "../lib/slot.mjs";
 import { Console } from "../lib/surge.mjs";
 /***************** 處理流程 *****************/
 export async function Response($request, $response) {
@@ -98,48 +99,10 @@ export async function Response($request, $response) {
                                     country: parameters.country,
                                 };
 
-                                await Promise.all(
-                                    dataSets.map(async dataSet => {
-                                        switch (dataSet) {
-                                            case "airQuality": {
-                                                const injectedAirQuality = await InjectAirQuality(body.airQuality, Settings, enviroments);
-                                                if (injectedAirQuality !== undefined) body.airQuality = injectedAirQuality;
-                                                break;
-                                            }
-                                            case "currentWeather": {
-                                                const injectedCurrentWeather = await InjectCurrentWeather(body.currentWeather, Settings, enviroments);
-                                                if (injectedCurrentWeather !== undefined) body.currentWeather = injectedCurrentWeather;
-                                                break;
-                                            }
-                                            case "forecastDaily": {
-                                                const injectedForecastDaily = await InjectForecastDaily(body.forecastDaily, Settings, enviroments);
-                                                if (injectedForecastDaily !== undefined) body.forecastDaily = injectedForecastDaily;
-                                                break;
-                                            }
-                                            case "forecastHourly": {
-                                                const injectedForecastHourly = await InjectForecastHourly(body.forecastHourly, Settings, enviroments);
-                                                if (injectedForecastHourly !== undefined) body.forecastHourly = injectedForecastHourly;
-                                                break;
-                                            }
-                                            case "forecastNextHour": {
-                                                const injectedForecastNextHour = await InjectForecastNextHour(body.forecastNextHour, Settings, enviroments);
-                                                if (injectedForecastNextHour !== undefined) body.forecastNextHour = injectedForecastNextHour;
-                                                break;
-                                            }
-                                            case "weatherAlerts": {
-                                                const injectedAlerts = await InjectWeatherAlerts(body.weatherAlerts, Settings, enviroments);
-                                                // 沒有原始 slot 時不要建立 key，否則編碼器會收到非物件而失敗。
-                                                // Do not create the key when the slot is absent; the encoder rejects non-objects.
-                                                if (injectedAlerts !== undefined) body.weatherAlerts = injectedAlerts;
-                                                break;
-                                            }
-                                            default:
-                                                // 其餘資料槽一律保留 Apple 原值。
-                                                // Every other slot keeps Apple's value.
-                                                break;
-                                        }
-                                    }),
-                                );
+                                // 每個資料槽各自執行；拋例外的槽保留 Apple 原值，其餘照常編碼。
+                                // Every slot runs on its own; a slot that throws keeps Apple's value while the
+                                // rest are encoded as usual.
+                                await Promise.all(dataSets.map(dataSet => RunSlot(dataSet, body, Settings, enviroments)));
                                 rawBody = WeatherKit2.encode(ByteBuffer, body);
                                 break;
                             }
@@ -163,6 +126,45 @@ export async function Response($request, $response) {
         }
     }
     return $response;
+}
+
+/**
+ * 各資料槽的處理函式；不在表內的資料槽一律保留 Apple 原值。
+ * Handler per data slot; any slot not listed keeps Apple's value.
+ */
+const SlotInjectors = {
+    airQuality: (value, Settings, enviroments) => InjectAirQuality(value, Settings, enviroments),
+    currentWeather: (value, Settings, enviroments) => InjectCurrentWeather(value, Settings, enviroments),
+    forecastDaily: (value, Settings, enviroments) => InjectForecastDaily(value, Settings, enviroments),
+    forecastHourly: (value, Settings, enviroments) => InjectForecastHourly(value, Settings, enviroments),
+    forecastNextHour: (value, Settings, enviroments) => InjectForecastNextHour(value, Settings, enviroments),
+    weatherAlerts: (value, Settings, enviroments) => InjectWeatherAlerts(value, Settings, enviroments),
+};
+
+/**
+ * 處理單一資料槽。
+ * Process one data slot.
+ *
+ * - 處理函式拿到的是複本：就地修改不會碰到 Apple 的原值，失敗時 `body` 不受影響。
+ * - 只有成功完成、且有結果時才寫回 `body`；拋例外（同步或非同步）的槽保留 Apple 原值。
+ * - 沒有原始資料槽時，結果為 undefined 就不建立 key，否則編碼器會收到非物件而失敗。
+ * The handler works on a copy, so in-place edits never touch Apple's value. `body` is written only
+ * when the handler succeeds with a result; a slot that throws (synchronously or not) keeps Apple's value.
+ * @param {string} dataSet 資料集名稱 / Data set name.
+ * @param {Record<string, any>} body 解碼後的資料 / Decoded payload.
+ * @param {import('../types').Settings} Settings 設定 / Settings.
+ * @param {any} enviroments 環境 / Environments.
+ * @returns {Promise<void>}
+ */
+async function RunSlot(dataSet, body, Settings, enviroments) {
+    const inject = SlotInjectors[dataSet];
+    if (!inject) return;
+    try {
+        const injected = await inject(cloneData(body[dataSet]), Settings, enviroments);
+        if (injected !== undefined) body[dataSet] = injected;
+    } catch (error) {
+        Console.error("Response", `${dataSet} 處理失敗，保留 Apple 原值 / ${dataSet} failed; Apple's value is kept`, error?.stack ?? error?.message ?? String(error));
+    }
 }
 
 /**

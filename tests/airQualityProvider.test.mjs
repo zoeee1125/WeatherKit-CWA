@@ -2,17 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ByteBuffer } from "flatbuffers";
 
-globalThis.$environment = { "surge-version": "test" };
-globalThis.$persistentStore = { read: () => null, write: () => true };
-globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
+import { argumentFor, defaultSettings, withArgument } from "./helpers/surge.mjs";
 
-const [{ default: AirQuality }, { default: AirQualityScale }, { default: WeatherKit2 }, { Request }, { Console }, { default: database }] = await Promise.all([
+const [{ default: AirQuality }, { default: AirQualityScale }, { default: WeatherKit2 }, { Request }, { Console }] = await Promise.all([
     import("../src/class/AirQuality.mjs"),
     import("../src/class/AirQualityScale.mjs"),
     import("../src/class/WeatherKit2.mjs"),
     import("../src/process/Request.mjs"),
-    import("@nsnanocat/util"),
-    import("../src/function/database.mjs"),
+    import("../src/lib/surge.mjs"),
 ]);
 Console.logLevel = "OFF";
 
@@ -70,14 +67,12 @@ test("scale identifiers lose their trailing numeric version", () => {
 });
 
 test("request answers air-quality scales locally", async () => {
-    const originalArgument = globalThis.$argument;
-    globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
-    for (const handler of [Request]) {
+    await withArgument(argumentFor(), async () => {
         for (const [input, expected] of [
             ["TW.AQI", "TW.AQI"],
             ["TW.AQI.2604", "TW.AQI"],
         ]) {
-            const { $request, $response } = await handler({
+            const { $request, $response } = await Request({
                 headers: {},
                 method: "GET",
                 url: `https://weatherkit.apple.com/api/v1/airQualityScale/zh-Hant-TW/${input}`,
@@ -87,15 +82,12 @@ test("request answers air-quality scales locally", async () => {
             assert.equal(JSON.parse($response.body).name, expected, input);
             assert.equal(new URL($request.url).pathname, `/api/v1/airQualityScale/zh-Hant-TW/${input}`);
         }
-    }
-    globalThis.$argument = originalArgument;
+    });
 });
 
 test("request leaves unsupported scales to Apple after stripping the version", async () => {
-    const originalArgument = globalThis.$argument;
-    globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
-    for (const handler of [Request]) {
-        const { $request, $response } = await handler({
+    await withArgument(argumentFor(), async () => {
+        const { $request, $response } = await Request({
             headers: {},
             method: "GET",
             url: "https://weatherkit.apple.com/api/v1/airQualityScale/zh-Hant-TW/EPA_NowCast.2604",
@@ -103,8 +95,7 @@ test("request leaves unsupported scales to Apple after stripping the version", a
 
         assert.equal($response, undefined);
         assert.equal(new URL($request.url).pathname, "/api/v1/airQualityScale/zh-Hant-TW/EPA_NowCast");
-    }
-    globalThis.$argument = originalArgument;
+    });
 });
 
 test("AQI values map onto the six Taiwan categories", () => {
@@ -194,7 +185,8 @@ test("air-quality fragment round-trips through the FlatBuffer codec", async () =
 });
 
 test("air-quality settings ship with Environment defaults", () => {
-    assert.equal(database.WeatherKit.Settings.AirQuality.Provider, "Environment");
-    assert.equal(database.WeatherKit.Settings.API.Environment.Token, "");
-    assert.ok(database.WeatherKit.Settings.DataSets.includes("airQuality"));
+    const settings = defaultSettings();
+    assert.equal(settings.AirQuality.Provider, "Environment");
+    assert.equal(settings.API.Environment.Token, "");
+    assert.ok(settings.DataSets.includes("airQuality"));
 });

@@ -1,4 +1,4 @@
-import { Console, fetch } from "@nsnanocat/util";
+import { Console, httpRequest } from "../lib/surge.mjs";
 import AirQualityScale from "./AirQualityScale.mjs";
 
 /**
@@ -13,7 +13,7 @@ import AirQualityScale from "./AirQualityScale.mjs";
 export default class AirQuality {
     static Name = "AirQuality";
     static Version = "1.0.0";
-    static Author = "WeatherKit";
+    static Author = "VirgilClyne";
 
     static Endpoint = "https://data.moenv.gov.tw/api/v2/aqx_p_432";
 
@@ -231,7 +231,7 @@ export default class AirQuality {
         url.searchParams.set("limit", "1000");
         Console.info("☑️ AirQuality.#Fetch");
         try {
-            const response = await fetch({ url: url.toString(), headers: { Accept: "application/json" }, timeout: 20 });
+            const response = await httpRequest({ url: url.toString(), headers: { Accept: "application/json" }, timeout: 20 });
             const body = JSON.parse(response?.body ?? "[]");
             if (!Array.isArray(body)) {
                 Console.error("AirQuality.#Fetch", `unexpected payload: ${String(response?.body ?? "").slice(0, 200)}`);

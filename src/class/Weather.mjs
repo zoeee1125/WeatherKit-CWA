@@ -1,4 +1,4 @@
-import { Console } from "@nsnanocat/util";
+import { Console } from "../lib/surge.mjs";
 
 export default class Weather {
     static Name = "Weather";

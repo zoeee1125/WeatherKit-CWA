@@ -1,4 +1,4 @@
-import { Console, fetch } from "@nsnanocat/util";
+import { Console, httpRequest } from "../lib/surge.mjs";
 import { COUNTIES, STATIONS, TOWNSHIPS } from "../function/cwaLocations.mjs";
 
 /**
@@ -20,7 +20,7 @@ import { COUNTIES, STATIONS, TOWNSHIPS } from "../function/cwaLocations.mjs";
 export default class CWA {
     static Name = "CWA";
     static Version = "1.0.0";
-    static Author = "WeatherKit";
+    static Author = "VirgilClyne";
 
     static Endpoint = "https://opendata.cwa.gov.tw/api/v1/rest/datastore";
 
@@ -384,7 +384,7 @@ export default class CWA {
         }
         Console.info("☑️ CWA.#Get", dataset);
         try {
-            const response = await fetch({ url: url.toString(), headers: { Accept: "application/json" }, timeout: 20 });
+            const response = await httpRequest({ url: url.toString(), headers: { Accept: "application/json" }, timeout: 20 });
             const body = JSON.parse(response?.body ?? "{}");
             if (response?.ok === false || String(body?.success ?? "").toLowerCase() !== "true") {
                 Console.error("CWA.#Get", `upstreamStatus: ${response?.statusCode ?? response?.status}`, JSON.stringify(body).slice(0, 300));

@@ -2,15 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-globalThis.$environment = { "surge-version": "test" };
-globalThis.$persistentStore = { read: () => null, write: () => true };
-globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
+import { argumentFor } from "./helpers/surge.mjs";
 
 const [{ default: CWA }, { default: WeatherAlerts }, { Request: processRequest }, { Console }] = await Promise.all([
     import("../src/class/CWA.mjs"),
     import("../src/class/WeatherAlerts.mjs"),
     import("../src/process/Request.mjs"),
-    import("@nsnanocat/util"),
+    import("../src/lib/surge.mjs"),
 ]);
 Console.logLevel = "OFF";
 
@@ -137,12 +135,7 @@ test("the request scripts answer coordinate identifiers through the CWA provider
     const originalArgument = globalThis.$argument;
     const originalHttpClient = globalThis.$httpClient;
     const requestedDatasets = [];
-    globalThis.$argument = {
-        API: { CWA: { Token: "token" } },
-        LogLevel: "OFF",
-        Storage: "Argument",
-        WeatherAlerts: { Provider: "CWA" },
-    };
+    globalThis.$argument = argumentFor({ CWA_Token: "token", WeatherAlerts_Provider: "CWA" });
     globalThis.$httpClient = {
         get(request, callback) {
             const dataset = new URL(request.url).pathname.split("/").at(-1);
@@ -179,11 +172,7 @@ test("the request scripts keep an Apple-compatible empty array when the provider
     const originalArgument = globalThis.$argument;
     const originalHttpClient = globalThis.$httpClient;
     let requestCount = 0;
-    globalThis.$argument = {
-        LogLevel: "OFF",
-        Storage: "Argument",
-        WeatherAlerts: { Provider: "WeatherKit" },
-    };
+    globalThis.$argument = argumentFor({ WeatherAlerts_Provider: "WeatherKit" });
     globalThis.$httpClient = {
         get(_request, callback) {
             requestCount++;
@@ -225,12 +214,7 @@ test("the request scripts keep an Apple-compatible empty array for non-coordinat
 test("the request scripts keep an Apple-compatible empty array when the CWA fetch fails", async () => {
     const originalArgument = globalThis.$argument;
     const originalHttpClient = globalThis.$httpClient;
-    globalThis.$argument = {
-        API: { CWA: { Token: "token" } },
-        LogLevel: "OFF",
-        Storage: "Argument",
-        WeatherAlerts: { Provider: "CWA" },
-    };
+    globalThis.$argument = argumentFor({ CWA_Token: "token", WeatherAlerts_Provider: "CWA" });
     globalThis.$httpClient = {
         get(_request, _callback) {
             throw new Error("CWA unavailable");
@@ -280,13 +264,7 @@ test("response tolerates an Apple payload without the weatherAlerts slot", async
     const { Builder, ByteBuffer } = await import("flatbuffers");
 
     const originalArgument = globalThis.$argument;
-    globalThis.$argument = {
-        API: { CWA: { Token: "token" } },
-        DataSets: ["weatherAlerts"],
-        LogLevel: "OFF",
-        Storage: "Argument",
-        WeatherAlerts: { Provider: "CWA" },
-    };
+    globalThis.$argument = argumentFor({ CWA_Token: "token", DataSets: ["weatherAlerts"], WeatherAlerts_Provider: "CWA" });
 
     try {
         // 建立一個完全沒有 weatherAlerts slot 的根資料表。

@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-globalThis.$environment = { "surge-version": "test" };
-globalThis.$persistentStore = { read: () => null, write: () => true };
-globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
+import { defaultSettings } from "./helpers/surge.mjs";
 
-const [{ default: CWA }, { default: providerNameToLogo }, { default: shouldReplaceWeather }, { default: database }, { Console }] = await Promise.all([
+const [{ default: CWA }, { default: providerNameToLogo }, { default: shouldReplaceWeather }, { Console }] = await Promise.all([
     import("../src/class/CWA.mjs"),
     import("../src/function/providerNameToLogo.mjs"),
     import("../src/function/shouldReplaceWeather.mjs"),
-    import("../src/function/database.mjs"),
-    import("@nsnanocat/util"),
+    import("../src/lib/surge.mjs"),
 ]);
 Console.logLevel = "OFF";
 
@@ -161,7 +158,7 @@ test("CWA resolves Taiwan coordinates through the offline township table", () =>
 });
 
 test("CWA only replaces weather when the provider is selected and the location resolves", () => {
-    const settings = database.WeatherKit.Settings;
+    const settings = defaultSettings();
 
     assert.equal(shouldReplaceWeather({ ...settings, Weather: { Provider: "CWA" } }, { country: "TW", cwa: { available: true } }), true);
     assert.equal(shouldReplaceWeather({ ...settings, Weather: { Provider: "CWA" } }, { country: "TW", cwa: { available: false } }), false);
@@ -169,9 +166,10 @@ test("CWA only replaces weather when the provider is selected and the location r
 });
 
 test("CWA ships its token and provider defaults", () => {
-    assert.equal(database.WeatherKit.Settings.API.CWA.Token, "");
-    assert.equal(database.WeatherKit.Settings.Weather.Provider, "CWA");
-    assert.equal(database.WeatherKit.Settings.WeatherAlerts.Provider, "CWA");
+    const settings = defaultSettings();
+    assert.equal(settings.API.CWA.Token, "");
+    assert.equal(settings.Weather.Provider, "CWA");
+    assert.equal(settings.WeatherAlerts.Provider, "CWA");
     const logoTemplate = "https://zoeee1125.github.io/WeatherKit-CWA/assets/icon/v2/CWA.png";
     assert.equal(providerNameToLogo("CWA"), logoTemplate);
     assert.equal(providerNameToLogo("中央氣象署"), logoTemplate);

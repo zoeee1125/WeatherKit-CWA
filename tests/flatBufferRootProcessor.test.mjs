@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Console } from "@nsnanocat/util";
-import { FlatBufferRootProcessor } from "@nsnanocat/flatbuffer-root";
 import { Builder, ByteBuffer } from "flatbuffers";
+import "./helpers/surge.mjs";
+
+// 先匯入 helper 才能套用 module hook：flatbuffer-root 的 `@nsnanocat/util` 會解析到只匯出 Console 的 shim。
+const [{ Console }, { FlatBufferRootProcessor }] = await Promise.all([import("../src/lib/surge.mjs"), import("@nsnanocat/flatbuffer-root")]);
 
 class Leaf {
     bb = null;
@@ -157,7 +159,7 @@ test("processor validates generated model, codec, and configurable-root contract
     }
 });
 
-test("processor emits diagnostics through @nsnanocat/util Console", () => {
+test("processor emits diagnostics through the project's Console", () => {
     const processor = createProcessor("Console", FirstRoot, []);
     const logs = captureConsole(() => processor.encode(undefined, { future: {} }));
 

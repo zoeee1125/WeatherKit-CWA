@@ -1,15 +1,9 @@
+/**
+ * 靜態設定（Configs）。使用者設定（Settings）的預設值只在 config/params.mjs。
+ * Static configuration only; Settings defaults live solely in config/params.mjs.
+ */
 export default {
     WeatherKit: {
-        Settings: {
-            // 只有外掛會修改的產品允許被設定關閉；其餘 Apple 資料集必須始終透傳。
-            DataSets: ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "forecastNextHour", "weatherAlerts"],
-            Weather: { Provider: "CWA" },
-            WeatherAlerts: { Provider: "CWA" },
-            NextHour: { Provider: "CWA" },
-            RainAlert: { Mode: "Auto" },
-            AirQuality: { Provider: "Environment", UseFixture: false, CountryOverride: "" },
-            API: { CWA: { Token: "" }, Environment: { Token: "" } },
-        },
         Configs: {
             Availability: {
                 v1: ["currentWeather", "dailyForecast", "hourlyForecast", "minuteForecast", "weatherAlerts"],
@@ -30,7 +24,6 @@ export default {
         },
     },
     Default: {
-        Settings: { LogLevel: "WARN" },
         Configs: {
             Storefront: {
                 AE: "143481",

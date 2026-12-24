@@ -1,4 +1,3 @@
-import { Console } from "@nsnanocat/util";
 import * as flatbuffers from "flatbuffers";
 import AirQuality from "../class/AirQuality.mjs";
 import CWA from "../class/CWA.mjs";
@@ -6,12 +5,12 @@ import ForecastNextHour from "../class/ForecastNextHour.mjs";
 import Weather from "../class/Weather.mjs";
 import WeatherAlerts from "../class/WeatherAlerts.mjs";
 import WeatherKit2 from "../class/WeatherKit2.mjs";
-import database from "../function/database.mjs";
 import mergeWeatherKitAvailability from "../function/mergeWeatherKitAvailability.mjs";
 import parseWeatherKitURL from "../function/parseWeatherKitURL.mjs";
 import providerNameToLogo from "../function/providerNameToLogo.mjs";
 import setENV from "../function/setENV.mjs";
 import shouldReplaceWeather from "../function/shouldReplaceWeather.mjs";
+import { Console } from "../lib/surge.mjs";
 /***************** 處理流程 *****************/
 export async function Response($request, $response) {
     // 解析網址
@@ -27,8 +26,7 @@ export async function Response($request, $response) {
      * 設定
      * @type {{Settings: import('../types').Settings}}
      */
-    const { Settings, Caches, Configs } = setENV("WeatherKit", "WeatherKit", database);
-    Console.logLevel = Settings.LogLevel;
+    const { Settings, Configs } = setENV();
     // 建立空資料
     let body = {};
     // 格式判斷

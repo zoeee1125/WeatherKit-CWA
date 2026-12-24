@@ -1,8 +1,3 @@
-import { Console, done } from "@nsnanocat/util";
-import { Response } from "./process/Response.mjs";
-/***************** Processing *****************/
-!(async () => {
-    $response = await Response($request, $response);
-})()
-    .catch(e => Console.error(e))
-    .finally(() => done($response));
+import { runResponse } from "./lib/entry.mjs";
+
+runResponse(typeof $request === "undefined" ? undefined : $request, typeof $response === "undefined" ? undefined : $response);

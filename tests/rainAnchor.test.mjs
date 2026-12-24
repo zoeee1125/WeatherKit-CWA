@@ -1,19 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { store } from "./helpers/surge.mjs";
 
-/** 記憶體版的持久化後端，讓 Storage 在 Node.js 下可用。 / In-memory persistent backend so Storage works under Node.js. */
-const store = new Map();
-globalThis.$environment = { "surge-version": "test" };
-globalThis.$persistentStore = {
-    read: key => (store.has(key) ? store.get(key) : null),
-    write: (value, key) => {
-        store.set(key, value);
-        return true;
-    },
-};
-globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
-
-const [{ default: RainAnchor }, { Storage }] = await Promise.all([import("../src/function/rainAnchor.mjs"), import("@nsnanocat/util")]);
+const { default: RainAnchor } = await import("../src/function/rainAnchor.mjs");
 
 /** 對齊到分鐘的固定起點（Unix 秒）。 / Fixed minute-aligned start in Unix seconds. */
 const Start = 1_700_000_040;
@@ -27,7 +16,8 @@ const Hsinchu = { latitude: 24.793, longitude: 120.926 };
  * @returns {number}
  */
 function reset() {
-    store.clear();
+    store.data.clear();
+    store.calls.length = 0;
     return Start * 1000 + 30_000;
 }
 
@@ -115,7 +105,7 @@ test("正在下雨時時間軸從預報起點就開始下雨", () => {
     assert.equal(onsetAt(now, { ongoing: true }), forecastStart);
     // 已經在下雨不會建立「起雨」紀錄，下一場雨才會重新計算。
     // An ongoing event creates no onset record, so the next rain starts fresh.
-    assert.equal(Storage.getItem(RainAnchor.StorageKey, {})[RainAnchor.Key(Taipei.latitude, Taipei.longitude)], undefined);
+    assert.equal(store.data.has(RainAnchor.Key(Taipei.latitude, Taipei.longitude)), false);
 });
 
 test("沿用時間超過保留期限後重新計算", () => {
@@ -126,12 +116,44 @@ test("沿用時間超過保留期限後重新計算", () => {
     assert.notEqual(later, first);
 });
 
-test("只保留最近的幾個地點", () => {
+test("每個地點各用自己的儲存鍵，鍵名格式固定", () => {
     const now = reset();
-    for (let index = 0; index < RainAnchor.Limit + 3; index++) {
-        onsetAt(now + index * 1000, { latitude: 25 + index * 0.1, longitude: 121 });
-    }
+    onsetAt(now);
+    onsetAt(now, Hsinchu);
 
-    const table = Storage.getItem(RainAnchor.StorageKey, {});
-    assert.equal(Object.keys(table).length, RainAnchor.Limit);
+    assert.deepEqual([...store.data.keys()].sort(), ["WeatherKitCWA.RainOnset.24.79_120.93", "WeatherKitCWA.RainOnset.25.03_121.57"]);
+    for (const key of store.data.keys()) assert.match(key, /^[A-Za-z0-9._-]+$/);
+});
+
+test("每次讀寫都帶明確鍵名，只動自己的那一筆", () => {
+    const now = reset();
+    onsetAt(now);
+    onsetAt(now, Hsinchu);
+    store.calls.length = 0;
+
+    // 台北沿用紀錄且已過更新間隔時只會改寫台北自己的鍵；新竹的值原封不動。
+    // Refreshing Taipei rewrites only Taipei's key; Hsinchu's value stays byte-for-byte.
+    const hsinchuKey = RainAnchor.Key(Hsinchu.latitude, Hsinchu.longitude);
+    const before = store.data.get(hsinchuKey);
+    onsetAt(now + 5 * 60 * 1000);
+
+    assert.ok(store.calls.length > 0);
+    for (const call of store.calls) {
+        assert.equal(typeof call.key, "string");
+        assert.match(call.key, /^WeatherKitCWA\.RainOnset\.25\.03_121\.57$/);
+    }
+    assert.equal(store.data.get(hsinchuKey), before);
+});
+
+test("記錄被刪除或內容壞掉時當成沒有紀錄", () => {
+    const now = reset();
+    onsetAt(now);
+    const key = RainAnchor.Key(Taipei.latitude, Taipei.longitude);
+
+    store.data.set(key, "not json");
+    const timestamp = Math.trunc((now + 60_000) / 1000);
+    assert.equal(onsetAt(now + 60_000), timestamp - (timestamp % 60) + Lead);
+
+    store.data.set(key, JSON.stringify({ onset: "x" }));
+    assert.equal(onsetAt(now + 120_000), Math.trunc((now + 120_000) / 1000) - (Math.trunc((now + 120_000) / 1000) % 60) + Lead);
 });

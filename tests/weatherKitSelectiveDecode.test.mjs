@@ -2,17 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Builder, ByteBuffer } from "flatbuffers";
 
-globalThis.$environment = { "surge-version": "test" };
-globalThis.$persistentStore = { read: () => null, write: () => true };
-globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
+import { argumentFor } from "./helpers/surge.mjs";
 
-const [{ default: WeatherKit2 }, { FlatBufferRootProcessor }, { News, Weather }, { Response }, { Console }, { default: database }] = await Promise.all([
+const [{ default: WeatherKit2 }, { FlatBufferRootProcessor }, { News, Weather }, { Response }, { Console }] = await Promise.all([
     import("../src/class/WeatherKit2.mjs"),
     import("@nsnanocat/flatbuffer-root"),
     import("weatherkit-schema"),
     import("../src/process/Response.mjs"),
-    import("@nsnanocat/util"),
-    import("../src/function/database.mjs"),
+    import("../src/lib/surge.mjs"),
 ]);
 
 const supportedRootDataSets = Object.getOwnPropertyNames(Weather.prototype).filter(dataSet => !["constructor", "__init"].includes(dataSet));
@@ -136,7 +133,7 @@ test("response only processes roots included in the requested dataSets", async (
     const originalArgument = globalThis.$argument;
     const originalHttpClient = globalThis.$httpClient;
     let requestCount = 0;
-    globalThis.$argument = { DataSets: ["weatherAlerts"], LogLevel: "OFF", Storage: "Argument" };
+    globalThis.$argument = argumentFor({ DataSets: ["weatherAlerts"] });
     globalThis.$httpClient = {
         get(_request, callback) {
             requestCount++;
@@ -171,7 +168,7 @@ test("response skips requested roots disabled by the user settings", async () =>
     const originalArgument = globalThis.$argument;
     const originalHttpClient = globalThis.$httpClient;
     let requestCount = 0;
-    globalThis.$argument = { DataSets: ["weatherAlerts"], LogLevel: "OFF", Storage: "Argument" };
+    globalThis.$argument = argumentFor({ DataSets: ["weatherAlerts"] });
     globalThis.$httpClient = {
         get(_request, callback) {
             requestCount++;
@@ -207,12 +204,7 @@ test("response does not expand a partial request to all configured roots", async
     const originalArgument = globalThis.$argument;
     const originalDecode = WeatherKit2.decode;
     let decodedRootNames;
-    globalThis.$argument = {
-        DataSets: ["currentWeather", "forecastDaily", "forecastHourly", "weatherAlerts"],
-        LogLevel: "OFF",
-        Storage: "Argument",
-        Weather: { Replace: [] },
-    };
+    globalThis.$argument = argumentFor({ DataSets: ["currentWeather", "forecastDaily", "forecastHourly", "weatherAlerts"] });
     WeatherKit2.decode = (byteBuffer, rootNames) => {
         decodedRootNames = rootNames;
         return originalDecode.call(WeatherKit2, byteBuffer, rootNames);
@@ -242,7 +234,7 @@ test("response preserves requested roots when no dataSets are configured", async
     const originalArgument = globalThis.$argument;
     const originalHttpClient = globalThis.$httpClient;
     let requestCount = 0;
-    globalThis.$argument = { DataSets: "[]", LogLevel: "OFF", Storage: "Argument" };
+    globalThis.$argument = argumentFor({ DataSets: "" });
     globalThis.$httpClient = {
         get(_request, callback) {
             requestCount++;
@@ -274,11 +266,11 @@ test("response preserves requested roots when no dataSets are configured", async
     assert.equal(requestCount, 0);
 });
 
-test("response maps configured dataSets to FlatBuffer root names before decoding", async () => {
+test("response decodes the root names that the configured dataSets map to", async () => {
     const originalArgument = globalThis.$argument;
     const originalDecode = WeatherKit2.decode;
     let decodedRootNames;
-    globalThis.$argument = { DataSets: ["weatherChange", "trendComparison"], LogLevel: "OFF", Storage: "Argument" };
+    globalThis.$argument = argumentFor({ DataSets: ["forecastNextHour", "airQuality"] });
     WeatherKit2.decode = (byteBuffer, rootNames) => {
         decodedRootNames = rootNames;
         return originalDecode.call(WeatherKit2, byteBuffer, rootNames);
@@ -286,10 +278,10 @@ test("response maps configured dataSets to FlatBuffer root names before decoding
     try {
         await Response(
             {
-                url: "https://weatherkit.apple.com/api/v2/weather/en-US/22.5431/114.0579?dataSets=weatherChange,trendComparison",
+                url: "https://weatherkit.apple.com/api/v2/weather/en-US/22.5431/114.0579?dataSets=forecastNextHour,airQuality",
             },
             {
-                bodyBytes: createWeatherRoot([7, 8]),
+                bodyBytes: createWeatherRoot([4, 5]),
                 headers: { "Content-Type": "application/vnd.apple.flatbuffer" },
             },
         );
@@ -298,8 +290,9 @@ test("response maps configured dataSets to FlatBuffer root names before decoding
         globalThis.$argument = originalArgument;
     }
 
-    assert.deepEqual(decodedRootNames, [database.WeatherKit.Configs.DataSets.weatherChange, database.WeatherKit.Configs.DataSets.trendComparison]);
-    assert.deepEqual(decodedRootNames, ["weatherChanges", "historicalComparisons"]);
+    // 模組的 DataSets 參數只提供六個資料集，名稱與 FlatBuffer 根欄位同名（經 Configs.DataSets 對照）。
+    // The module's DataSets parameter only offers six datasets; each shares its FlatBuffer root name.
+    assert.deepEqual(decodedRootNames, ["forecastNextHour", "airQuality"]);
 });
 
 function createWeatherRoot(presentSlots) {

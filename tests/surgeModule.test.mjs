@@ -257,15 +257,19 @@ test("CWA-only settings expose the provider, datasets, token, and Traditional Ch
     assert.equal(byName.RainAlert_Mode.default, "Auto");
     assert.deepEqual(values(byName.RainAlert_Mode), ["Auto", "Weather", "Cron"]);
 
-    assert.match(database, /Weather: \{ Provider: "CWA" \}/);
-    assert.match(database, /WeatherAlerts: \{ Provider: "CWA" \}/);
-    assert.match(database, /NextHour: \{ Provider: "CWA" \}/);
-    assert.match(database, /RainAlert: \{ Mode: "Auto" \}/);
-    assert.match(database, /API: \{ CWA: \{ Token: "" \}, Environment: \{ Token: "" \} \}/);
-    // 新的設定解析與執行層目前仍在用的 database.mjs 預設值一致。
-    // The new settings parser agrees with the database.mjs defaults the runtime still uses.
-    const { default: db } = await import("../src/function/database.mjs");
-    assert.deepEqual(parseSettings(undefined), { ...db.WeatherKit.Settings, ...db.Default.Settings });
+    // 不給 $argument 時的完整預設設定；Settings 的預設值只存在於 config/params.mjs。
+    // The complete default Settings without any $argument; their only source is config/params.mjs.
+    assert.deepEqual(parseSettings(undefined), {
+        API: { CWA: { Token: "" }, Environment: { Token: "" } },
+        AirQuality: { CountryOverride: "", Provider: "Environment", UseFixture: false },
+        DataSets: ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "forecastNextHour", "weatherAlerts"],
+        LogLevel: "WARN",
+        NextHour: { Provider: "CWA" },
+        RainAlert: { Mode: "Auto" },
+        Weather: { Provider: "CWA" },
+        WeatherAlerts: { Provider: "CWA" },
+    });
+    assert.doesNotMatch(database, /\bSettings:\s*\{/);
 
     assert.match(types, /Provider: 'WeatherKit' \| 'CWA'/);
     assert.match(types, /Mode: 'Auto' \| 'Weather' \| 'Cron'/);

@@ -1,4 +1,4 @@
-import { Console } from "@nsnanocat/util";
+import { Console } from "../lib/surge.mjs";
 import RainAnchor from "../function/rainAnchor.mjs";
 import QPESUMS from "./QPESUMS.mjs";
 
@@ -29,7 +29,7 @@ import QPESUMS from "./QPESUMS.mjs";
 export default class ForecastNextHour {
     static Name = "ForecastNextHour";
     static Version = "2.0.0";
-    static Author = "WeatherKit";
+    static Author = "VirgilClyne";
 
     /**
      * 降水強度換算用的分級（毫米／小時）。

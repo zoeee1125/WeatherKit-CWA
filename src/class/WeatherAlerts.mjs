@@ -1,4 +1,4 @@
-import { Console } from "@nsnanocat/util";
+import { Console } from "../lib/surge.mjs";
 
 /**
  * 從來源頁面提取的預警記錄。

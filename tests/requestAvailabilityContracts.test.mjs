@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-globalThis.$environment = { "surge-version": "test" };
-globalThis.$persistentStore = { read: () => null, write: () => true };
-globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
+import { defaultSettings } from "./helpers/surge.mjs";
 
 const [{ default: parseWeatherKitURL }, { Request }, { Response }, { default: database }] = await Promise.all([
     import("../src/function/parseWeatherKitURL.mjs"),
@@ -56,7 +54,7 @@ test("request preserves WeatherKit dataSets independently of the response proces
 });
 
 test("default processed datasets match the release configuration", () => {
-    assert.deepEqual(database.WeatherKit.Settings.DataSets, ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "forecastNextHour", "weatherAlerts"]);
+    assert.deepEqual(defaultSettings().DataSets, ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "forecastNextHour", "weatherAlerts"]);
 });
 
 test("request dataSet names map to FlatBuffer root slots", () => {
@@ -74,12 +72,13 @@ test("request dataSet names map to FlatBuffer root slots", () => {
     });
 });
 
-test("provider API defaults live in the database", () => {
-    assert.equal(database.WeatherKit.Settings.API.CWA.Token, "");
-    assert.equal(database.WeatherKit.Settings.API.Environment.Token, "");
-    assert.equal(database.WeatherKit.Settings.Weather.Provider, "CWA");
-    assert.equal(database.WeatherKit.Settings.WeatherAlerts.Provider, "CWA");
-    assert.equal(database.WeatherKit.Settings.AirQuality.Provider, "Environment");
+test("provider API defaults come from the module parameter table", () => {
+    const settings = defaultSettings();
+    assert.equal(settings.API.CWA.Token, "");
+    assert.equal(settings.API.Environment.Token, "");
+    assert.equal(settings.Weather.Provider, "CWA");
+    assert.equal(settings.WeatherAlerts.Provider, "CWA");
+    assert.equal(settings.AirQuality.Provider, "Environment");
 });
 
 test("availability keeps Apple's capabilities and appends plugin requirements", async () => {

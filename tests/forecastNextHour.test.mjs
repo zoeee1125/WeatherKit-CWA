@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ByteBuffer } from "flatbuffers";
 
-globalThis.$environment = { "surge-version": "test" };
-globalThis.$persistentStore = { read: () => null, write: () => true };
-globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
+import "./helpers/surge.mjs";
 
 const [{ default: ForecastNextHour }, { default: WeatherKit2 }] = await Promise.all([import("../src/class/ForecastNextHour.mjs"), import("../src/class/WeatherKit2.mjs")]);
 

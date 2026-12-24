@@ -45,7 +45,6 @@
         "rollup": "^4.62.2"
     },
     "dependencies": {
-        "@nsnanocat/util": "^2.7.4",
         "@nsnanocat/flatbuffer-root": "^1.0.0",
         "flatbuffers": "^24.12.23",
         "weatherkit-schema": "file:packages/weatherkit-schema"

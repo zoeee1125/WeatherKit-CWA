@@ -1,8 +1,7 @@
-import { Console, notification, Storage } from "@nsnanocat/util";
 import CWA from "../class/CWA.mjs";
 import ForecastNextHour from "../class/ForecastNextHour.mjs";
-import database from "../function/database.mjs";
 import setENV from "../function/setENV.mjs";
+import { Console, notify, readStore, StoreKeys, writeStore } from "../lib/surge.mjs";
 
 /**
  * 天氣 App 的資料被視為「剛更新過」的時間窗（毫秒）。
@@ -22,14 +21,12 @@ const NativeWindow = 15 * 60 * 1000;
  *
  * 天氣 App 的原生降雨通知由 `forecastNextHour` 資料驅動，不需要這個腳本；但原生通知要求
  * 城市在關注列表中、開啟「未來一小時降水強度」通知，而且只能在天氣 App 於背景更新資料時
- * 排定。這個腳本由代理程式的排程功能定時觸發（Surge `type=cron`、Loon `cron`、
- * Stash `cron:`），直接查詢中央氣象署 QPESUMS 的未來一小時定量降雨預報，
+ * 排定。這個腳本由 Surge 的排程功能（`type=cron`）定時觸發，直接查詢中央氣象署 QPESUMS 的未來一小時定量降雨預報，
  * 在原生通知沒有機會送出的情況下補上一則本機通知。
  * The Weather app's native rainfall notification is driven by the `forecastNextHour` data and
  * needs no script. It does however require the city to be in the list with the next-hour
  * precipitation notification enabled, and it can only be scheduled when the app refreshes in the
- * background. This script runs on a schedule (Surge `type=cron`, Loon `cron`, Stash `cron:`),
- * queries CWA QPESUMS directly, and posts a local notification when the native path had no
+ * background. This script runs on a schedule (Surge `type=cron`), queries CWA QPESUMS directly, and posts a local notification when the native path had no
  * chance to deliver one.
  *
  * 座標來自天氣 App 最近一次的請求；沒有紀錄時不會發送任何通知。
@@ -39,7 +36,7 @@ const NativeWindow = 15 * 60 * 1000;
 export async function Notify() {
     Console.info("☑️ Notify");
     try {
-        const { Settings, Caches } = setENV("WeatherKit", "WeatherKit", database);
+        const { Settings } = setENV();
         // 通知方式：Auto（原生優先、排程補送）、Weather（只靠原生）、Cron（只用排程）。
         // Notification mode: Auto (native first, scheduled fallback), Weather (native only),
         // Cron (scheduled only).
@@ -49,7 +46,7 @@ export async function Notify() {
             Console.info("✅ Notify", "只使用天氣 App 原生通知，排程不補送 / Native notifications only");
             return;
         }
-        const location = Caches?.location;
+        const location = readStore(StoreKeys.LastLocation);
         const latitude = Number(location?.latitude);
         const longitude = Number(location?.longitude);
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
@@ -82,7 +79,7 @@ export async function Notify() {
         }
         // 同一場雨只提醒一次，等雨停了（或過了冷卻時間）才會再提醒。
         // Notify once per rain event; the cooldown prevents repeated alerts.
-        const lastNotified = Number(Storage.getItem("@WeatherKit.RainAlert", 0)) || 0;
+        const lastNotified = Number(readStore(StoreKeys.RainAlertCooldown)) || 0;
         if (lastNotified && Date.now() - lastNotified < ForecastNextHour.AlertCooldown * 1000) {
             Console.info("✅ Notify", "冷卻時間內，略過 / Skipped during cooldown");
             return;
@@ -92,8 +89,8 @@ export async function Notify() {
         const { title, body } = ForecastNextHour.Message(reason, millimetres, previous);
         const cwa = new CWA({ latitude, longitude, language: "zh-Hant-TW" });
         const placeName = cwa?.location ? `${cwa.location.county}${cwa.location.township}` : (location?.name ?? "");
-        notification(title, placeName, body, { sound: true });
-        Storage.setItem("@WeatherKit.RainAlert", String(Date.now()));
+        notify(title, placeName, body, { sound: true });
+        writeStore(StoreKeys.RainAlertCooldown, Date.now());
         Console.info("✅ Notify", `已通知 / Notified: ${reason}`, `${millimetres} mm`, `place: ${placeName}`);
     } catch (error) {
         Console.error("Notify", error?.stack ?? error?.message ?? String(error));

@@ -1,4 +1,4 @@
-import { Console } from "@nsnanocat/util";
+import { Console } from "../lib/surge.mjs";
 
 /**
  * 提供空氣品質標準（AQI Scale）的本地回應能力。
@@ -15,7 +15,7 @@ import { Console } from "@nsnanocat/util";
 export default class AirQualityScale {
     static Name = "AirQualityScale";
     static Version = "1.0.0";
-    static Author = "WeatherKit";
+    static Author = "VirgilClyne";
 
     /** 標準識別碼 / Scale identifier. */
     static ScaleName = "TW.AQI";

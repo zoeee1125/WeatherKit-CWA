@@ -1,6 +1,12 @@
 import { FlatBufferRootProcessor } from "@nsnanocat/flatbuffer-root";
 import * as WK2 from "weatherkit-schema";
-import database from "../function/database.mjs";
+import { params } from "../../config/params.mjs";
+
+/**
+ * 可由使用者開關的根產品：模組參數 DataSets 的預設清單（只有外掛會修改的產品；其餘 Apple 資料集始終透傳）。
+ * Root products the user may switch off: the DataSets parameter defaults.
+ */
+const configurableRootNames = params.find(param => param.name === "DataSets").default;
 
 /**
  * 使用 Weather 根模型和產品 codec 配置通用根表處理器。
@@ -19,7 +25,7 @@ const WeatherKit2 = new FlatBufferRootProcessor({
         weatherAlerts: { decode: decodeWeatherAlerts, encode: encodeWeatherAlerts, tableClass: WK2.WeatherAlertCollectionData },
         weatherChanges: { decode: decodeWeatherChanges, encode: encodeWeatherChanges, tableClass: WK2.WeatherChanges },
     },
-    configurableRootNames: database.WeatherKit.Settings.DataSets,
+    configurableRootNames,
     name: "WeatherKit2",
     rootClass: WK2.Weather,
 });

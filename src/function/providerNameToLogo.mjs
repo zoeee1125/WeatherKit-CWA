@@ -1,4 +1,4 @@
-import { Console } from "@nsnanocat/util";
+import { Console } from "../lib/surge.mjs";
 
 /**
  * 依資料源名稱回傳對應版本的標誌；Apple、WeatherKit、空值及未知來源不補標誌。

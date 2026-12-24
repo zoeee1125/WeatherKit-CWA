@@ -2,14 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Builder, ByteBuffer } from "flatbuffers";
 
-globalThis.$environment = { "surge-version": "test" };
-globalThis.$persistentStore = { read: () => null, write: () => true };
-globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
+import { argumentFor, withArgument } from "./helpers/surge.mjs";
 
 const [{ default: WeatherKit2 }, { Response }, { Console }] = await Promise.all([
     import("../src/class/WeatherKit2.mjs"),
     import("../src/process/Response.mjs"),
-    import("@nsnanocat/util"),
+    import("../src/lib/surge.mjs"),
 ]);
 Console.logLevel = "OFF";
 
@@ -45,45 +43,33 @@ async function runResponseHandler(handler, request, response) {
 }
 
 test("response never encodes an absent slot as a non-object patch entry", async () => {
-    const originalArgument = globalThis.$argument;
-    globalThis.$argument = {
-        AirQuality: { Provider: "Environment" },
-        DataSets: ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "weatherAlerts"],
-        LogLevel: "OFF",
-        Storage: "database",
-        Weather: { Provider: "CWA" },
-        WeatherAlerts: { Provider: "CWA" },
-    };
+    await withArgument(
+        argumentFor({
+            AirQuality_Provider: "Environment",
+            DataSets: ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "weatherAlerts"],
+            Weather_Provider: "CWA",
+            WeatherAlerts_Provider: "CWA",
+        }),
+        async () => {
+            // 根資料表完全沒有任何 slot，模擬 Apple 省略全部資料。
+            // The root table has no slots at all, mimicking an Apple payload that omits everything.
+            const bodyBytes = createWeatherRoot([]);
+            for (const handler of [Response]) {
+                const response = await runResponseHandler(
+                    handler,
+                    { headers: {}, url: "https://weatherkit.apple.com/api/v2/weather/zh-Hant-TW/25.033/121.5654?country=TW&dataSets=airQuality,currentWeather,forecastDaily,forecastHourly,weatherAlerts" },
+                    { bodyBytes, headers: { "Content-Type": "application/vnd.apple.flatbuffer" } },
+                );
 
-    try {
-        // 根資料表完全沒有任何 slot，模擬 Apple 省略全部資料。
-        // The root table has no slots at all, mimicking an Apple payload that omits everything.
-        const bodyBytes = createWeatherRoot([]);
-        for (const handler of [Response]) {
-            const response = await runResponseHandler(
-                handler,
-                { headers: {}, url: "https://weatherkit.apple.com/api/v2/weather/zh-Hant-TW/25.033/121.5654?country=TW&dataSets=airQuality,currentWeather,forecastDaily,forecastHourly,weatherAlerts" },
-                { bodyBytes, headers: { "Content-Type": "application/vnd.apple.flatbuffer" } },
-            );
-
-            const decoded = WeatherKit2.decode(new ByteBuffer(new Uint8Array(response.body)), ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "weatherAlerts"]);
-            assert.deepEqual(Object.keys(decoded), []);
-        }
-    } finally {
-        globalThis.$argument = originalArgument;
-    }
+                const decoded = WeatherKit2.decode(new ByteBuffer(new Uint8Array(response.body)), ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "weatherAlerts"]);
+                assert.deepEqual(Object.keys(decoded), []);
+            }
+        },
+    );
 });
 
 test("response keeps an existing slot when its injection yields nothing", async () => {
-    const originalArgument = globalThis.$argument;
-    globalThis.$argument = {
-        DataSets: ["weatherAlerts"],
-        LogLevel: "OFF",
-        Storage: "database",
-        WeatherAlerts: { Provider: "CWA" },
-    };
-
-    try {
+    await withArgument(argumentFor({ DataSets: ["weatherAlerts"], WeatherAlerts_Provider: "CWA" }), async () => {
         // 保留一個空的 weatherAlerts slot，但沒有 API key 可注入內容。
         // Keep an empty weatherAlerts slot while no API key is available for injection.
         const bodyBytes = createWeatherRoot([6]);
@@ -97,7 +83,5 @@ test("response keeps an existing slot when its injection yields nothing", async 
             const decoded = WeatherKit2.decode(new ByteBuffer(new Uint8Array(response.body)), ["weatherAlerts"]);
             assert.deepEqual(Object.keys(decoded), ["weatherAlerts"]);
         }
-    } finally {
-        globalThis.$argument = originalArgument;
-    }
+    });
 });

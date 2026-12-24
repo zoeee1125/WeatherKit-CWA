@@ -1,4 +1,4 @@
-import { Console, fetch } from "@nsnanocat/util";
+import { Console, httpRequest } from "../lib/surge.mjs";
 
 /**
  * 中央氣象署 QPESUMS 雷達定量降水預報。
@@ -22,7 +22,7 @@ import { Console, fetch } from "@nsnanocat/util";
 export default class QPESUMS {
     static Name = "QPESUMS";
     static Version = "1.0.0";
-    static Author = "WeatherKit";
+    static Author = "VirgilClyne";
 
     /** 開放資料平台檔案下載端點 / Open data file endpoint. */
     static Endpoint = "https://opendata.cwa.gov.tw/fileapi/v1/opendataapi";
@@ -180,7 +180,7 @@ export default class QPESUMS {
      */
     static async Resolve(url) {
         try {
-            const response = await fetch(url, { "auto-redirect": false, redirection: false, timeout: 20 });
+            const response = await httpRequest({ url, "auto-redirect": false, timeout: 20 });
             const status = Number(response?.status ?? 0);
             if (status >= 300 && status < 400) {
                 const location = response?.headers?.location ?? response?.headers?.Location;
@@ -203,7 +203,7 @@ export default class QPESUMS {
      * @returns {Promise<string>}
      */
     static async #FetchRange(url, start, end) {
-        const response = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, timeout: 20 });
+        const response = await httpRequest({ url, headers: { Range: `bytes=${start}-${end}` }, timeout: 20 });
         if (!response?.ok) {
             Console.warn("QPESUMS.FetchRange", `HTTP ${response?.status ?? "?"}`);
             return "";

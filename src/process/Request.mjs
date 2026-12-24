@@ -1,10 +1,9 @@
-import { Lodash as _, Console, Storage } from "@nsnanocat/util";
 import AirQualityScale from "../class/AirQualityScale.mjs";
 import CWA from "../class/CWA.mjs";
 import WeatherAlerts from "../class/WeatherAlerts.mjs";
-import database from "../function/database.mjs";
 import parseWeatherKitURL from "../function/parseWeatherKitURL.mjs";
 import setENV from "../function/setENV.mjs";
+import { Console, StoreKeys, writeStore } from "../lib/surge.mjs";
 /***************** 處理流程 *****************/
 export async function Request($request) {
     // 建構回覆資料
@@ -18,9 +17,9 @@ export async function Request($request) {
     Console.info(`FORMAT: ${FORMAT}`);
     /**
      * 設定
-     * @type {{Settings: import('./types').Settings}}
+     * @type {{Settings: import('../types').Settings}}
      */
-    const { Settings, Caches } = setENV("WeatherKit", "WeatherKit", database);
+    const { Settings } = setENV();
     // 方法判斷
     switch ($request.method) {
         case "POST":
@@ -105,17 +104,7 @@ export async function Request($request) {
                                     // Remember the queried location; the scheduled script needs it to know
                                     // where rain is coming.
                                     RememberLocation(parameters);
-                                    // 解決 macOS 天氣 app 如果使用國際版 Maps 時，country 遺失而不顯示未來一小時降水的問題
-                                    switch (true) {
-                                        case $request.headers["User-Agent"]?.startsWith("WeatherKit_Weather_macOS_Version"):
-                                        case $request.headers["user-agent"]?.startsWith("WeatherKit_Weather_macOS_Version"):
-                                            if (url.searchParams.has("country")) {
-                                            } else {
-                                                const gcc = Storage.getItem("@WeatherKit.Location.Caches")?.pep?.gcc;
-                                                if (gcc) url.searchParams.set("country", gcc);
-                                            }
-                                            break;
-                                    }
+                                    // 不補 macOS 缺少的 country（舊版讀取其他模組的儲存鍵，已移除）。No longer backfills a missing macOS country from another module's store key. .
                                     break;
                                 }
                             }
@@ -143,11 +132,7 @@ function RememberLocation(parameters) {
     const latitude = Number(parameters?.latitude);
     const longitude = Number(parameters?.longitude);
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-    const caches = Storage.getItem("@WeatherKit.Caches", {}) ?? {};
-    Storage.setItem("@WeatherKit.Caches", {
-        ...caches,
-        location: { latitude, longitude, name: "", updatedAt: Date.now() },
-    });
+    writeStore(StoreKeys.LastLocation, { latitude, longitude, name: "", updatedAt: Date.now() });
 }
 
 /**

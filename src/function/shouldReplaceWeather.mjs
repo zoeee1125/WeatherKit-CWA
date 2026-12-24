@@ -1,4 +1,4 @@
-import { Console } from "@nsnanocat/util";
+import { Console } from "../lib/surge.mjs";
 
 /**
  * 判斷是否要替換指定地區的天氣資料。

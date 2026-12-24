@@ -2,16 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Builder, ByteBuffer } from "flatbuffers";
 
-globalThis.$environment = { "surge-version": "test" };
-globalThis.$persistentStore = { read: () => null, write: () => true };
-globalThis.$argument = { LogLevel: "OFF", Storage: "database" };
+import { argumentFor } from "./helpers/surge.mjs";
 
 const [{ default: WeatherAlerts }, { default: CWA }, { default: WeatherKit2 }, { Response }, { Console }] = await Promise.all([
     import("../src/class/WeatherAlerts.mjs"),
     import("../src/class/CWA.mjs"),
     import("../src/class/WeatherKit2.mjs"),
     import("../src/process/Response.mjs"),
-    import("@nsnanocat/util"),
+    import("../src/lib/surge.mjs"),
 ]);
 Console.logLevel = "OFF";
 
@@ -186,13 +184,7 @@ async function runResponseHandler(handler, request, response) {
 test("response builds a weatherAlerts slot when Apple omits it", async () => {
     const originalArgument = globalThis.$argument;
     const originalWeatherAlert = CWA.prototype.WeatherAlert;
-    globalThis.$argument = {
-        API: { CWA: { Token: "test-token" } },
-        DataSets: ["weatherAlerts"],
-        LogLevel: "OFF",
-        Storage: "database",
-        WeatherAlerts: { Provider: "CWA" },
-    };
+    globalThis.$argument = argumentFor({ CWA_Token: "test-token", DataSets: ["weatherAlerts"], WeatherAlerts_Provider: "CWA" });
     // 直接餵入中央氣象署的來源結構，避免測試連外。
     // Feed the CWA source structure directly so the test stays offline.
     CWA.prototype.WeatherAlert = async () => createSource();
@@ -228,13 +220,7 @@ test("response builds a weatherAlerts slot when Apple omits it", async () => {
 test("response fills an empty Apple weatherAlerts slot with provider alerts", async () => {
     const originalArgument = globalThis.$argument;
     const originalWeatherAlert = CWA.prototype.WeatherAlert;
-    globalThis.$argument = {
-        API: { CWA: { Token: "test-token" } },
-        DataSets: ["weatherAlerts"],
-        LogLevel: "OFF",
-        Storage: "database",
-        WeatherAlerts: { Provider: "CWA" },
-    };
+    globalThis.$argument = argumentFor({ CWA_Token: "test-token", DataSets: ["weatherAlerts"], WeatherAlerts_Provider: "CWA" });
     CWA.prototype.WeatherAlert = async () => createSource();
 
     try {
@@ -258,13 +244,7 @@ test("response fills an empty Apple weatherAlerts slot with provider alerts", as
 test("response keeps the slot absent when the provider has no active warning", async () => {
     const originalArgument = globalThis.$argument;
     const originalWeatherAlert = CWA.prototype.WeatherAlert;
-    globalThis.$argument = {
-        API: { CWA: { Token: "test-token" } },
-        DataSets: ["weatherAlerts"],
-        LogLevel: "OFF",
-        Storage: "database",
-        WeatherAlerts: { Provider: "CWA" },
-    };
+    globalThis.$argument = argumentFor({ CWA_Token: "test-token", DataSets: ["weatherAlerts"], WeatherAlerts_Provider: "CWA" });
     CWA.prototype.WeatherAlert = async () => ({ ...createSource(), alerts: [] });
 
     try {

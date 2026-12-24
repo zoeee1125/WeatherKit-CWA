@@ -168,16 +168,20 @@ test("[Argument]：與 Surge 模組參數一一對應（名稱不變，只有 Da
     assert.equal(loonNames.length, surgeNames.length - 1 + 6);
 });
 
-test("[Rule]：沿用 Surge 的三條遙測封鎖規則，另加只針對 weatherkit.apple.com 的 QUIC 拒絕", () => {
+const quicRules = ["AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP", "AND,((PROTOCOL,QUIC),(OR,((IP-ASN,714,no-resolve),(IP-ASN,6185,no-resolve)))),REJECT-NO-DROP"];
+
+test("[Rule]：沿用 Surge 的三條遙測封鎖規則，另加兩條 QUIC 拒絕（天氣網域、Apple 的 ASN）", () => {
     const surgeRules = surge.Rule.map(line => line.replace(/,extended-matching$/, ""));
     assert.equal(surgeRules.length, 3);
     assert.deepEqual(loon.Rule.slice(0, 3), surgeRules);
     // QUIC 用 REJECT-NO-DROP：Policy.md 寫普通的 REJECT 反覆命中時 Loon 可能自動改成 REJECT-DROP（靜默丟棄），
     // 那樣 App 就得等 QUIC 逾時才會改走 TCP；-NO-DROP 版本保留原本的拒絕行為（對可回包的 IPv4 首包回 ICMP 連接埠不可達）。
-    assert.deepEqual(loon.Rule.slice(3), ["AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP"]);
+    // 第二條以 ASN 比對：Loon 有時讀不到 QUIC 的 SNI，連線只有 IP 沒有網域，網域規則不會命中（v4.1.1）。
+    assert.deepEqual(loon.Rule.slice(3), quicRules);
     // 插件規則只能用 DIRECT、REJECT 系列與 PROXY（Plugin.md「插件規則可用策略」）。
     for (const rule of loon.Rule) assert.match(rule, /,(REJECT-NO-DROP|REJECT-DROP)\)?$/, rule);
-    // 沒有寬泛的 QUIC 或 UDP 封鎖。
+    // 除了 Apple 的兩個 ASN，沒有更寬泛的 QUIC 或 UDP 封鎖；Surge 模組不含這些規則。
+    assert.doesNotMatch(surge.Rule.join("\n"), /QUIC|IP-ASN/);
     assert.doesNotMatch(plugin, /^PROTOCOL,/m);
     assert.doesNotMatch(plugin, /DEST-PORT|GEOIP|IP-CIDR/);
 });
@@ -312,8 +316,9 @@ test("README、docs/loon.md 與 CHANGELOG 涵蓋 Loon 的訂閱網址、每個�
     const guide = await readFile(new URL("../docs/loon.md", import.meta.url), "utf8");
     const changelog = await readFile(new URL("../CHANGELOG.md", import.meta.url), "utf8");
     assert.ok(readme.includes(`${releaseBase}/WeatherKit-CWA.plugin`));
-    assert.ok(readme.includes("AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP"));
-    assert.ok(guide.includes("AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP"));
+    for (const rule of quicRules) assert.ok(readme.includes(rule) && guide.includes(rule), rule);
+    // ASN 規則會擋到天氣以外的 Apple 服務，兩份文件都要講明。
+    for (const text of [readme, guide]) assert.match(text, /不只天氣/);
     assert.ok(readme.includes("docs/loon.md"));
     // 每個 Loon 參數都要以反引號包住的名稱出現在 docs/loon.md；DataSets 的開關若以「DataSets_<值>」成組描述也算。
     for (const { name, param } of loonArguments(params)) {

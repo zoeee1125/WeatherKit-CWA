@@ -1,3 +1,11 @@
+## v4.1.1
+
+### 🐛 Fixes
+  * Loon：天氣用一段時間後不再被插件處理。Loon 有時讀不到 QUIC 連線的 SNI，只看得到 IP，原本以 `weatherkit.apple.com` 比對的 QUIC 規則不會命中。插件的 `[Rule]` 新增 `AND,((PROTOCOL,QUIC),(OR,((IP-ASN,714,no-resolve),(IP-ASN,6185,no-resolve)))),REJECT-NO-DROP`，擋下往 Apple 網段的 QUIC。
+    * **這條規則不只影響天氣**：其他 Apple 服務往這兩個 ASN 的 QUIC 也會被擋，通常會改走 TCP。
+    * v4.0.0 移除同類規則的理由（Surge 的 `auto-quic-block`）只適用於 Surge，不適用於 Loon。
+  * Surge 模組與腳本只有版本號與建置日期不同。
+
 ## v4.1.0
 
 ### 🆕 New Features

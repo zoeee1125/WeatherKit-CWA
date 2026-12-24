@@ -81,7 +81,16 @@ Apple 對臺灣不回 `weatherAlerts` 資料槽，模組會自行組出完整集
 
 這三條沿用上游模組的設定，只針對上表的主機名稱。如果你不想封鎖，請在 Surge 內編輯或停用這幾條規則。Surge 手冊沒有說明 `REJECT-DROP` 的確切行為，這裡也不做額外保證。
 
-Loon 插件的 `[Rule]` 有同樣三條（Loon 沒有 `extended-matching`，所以沒有這個選項），另外多一條只針對 `weatherkit.apple.com` 的 QUIC 拒絕：`AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP`。Loon 文件沒有說明 MitM 是否攔截 HTTP/3，這一條讓天氣 App 改走 TCP；用 `-NO-DROP` 是因為 `Policy.md` 寫普通的 `REJECT` 反覆命中後可能被自動改成靜默丟棄。這一條是否真的命中、IPv6 的 QUIC 能否快速失敗，文件都沒有說明，尚未在真機驗證。
+Loon 插件的 `[Rule]` 有同樣三條（Loon 沒有 `extended-matching`，所以沒有這個選項），另外多兩條 QUIC 拒絕，讓天氣 App 改走 TCP，MitM 才處理得到：
+
+```text
+AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP
+AND,((PROTOCOL,QUIC),(OR,((IP-ASN,714,no-resolve),(IP-ASN,6185,no-resolve)))),REJECT-NO-DROP
+```
+
+> **注意：** 第二條會擋下往 Apple 網段（AS714、AS6185）、且 Loon 只看得到 IP 的所有 QUIC，**不只天氣**，其他 Apple 服務也會受影響，通常會改走 TCP。需要它是因為 Loon 有時讀不到 QUIC 的網域，第一條就不會命中，天氣用一段時間後不再被插件處理。不能接受時可在 Loon 停用這條。
+
+用 `-NO-DROP` 是因為 `Policy.md` 寫普通的拒絕策略反覆命中後可能被自動改成靜默丟棄。實測內容、推論與涵蓋不到的情況見 [docs/loon.md](docs/loon.md#規則)。
 
 ## 建置
 

@@ -48,10 +48,17 @@ DOMAIN,weather-analytics-events.apple.com,REJECT-DROP
 DOMAIN-SUFFIX,tthr.apple.com,REJECT-DROP
 DOMAIN,tether.edge.apple,REJECT-DROP
 AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP
+AND,((PROTOCOL,QUIC),(OR,((IP-ASN,714,no-resolve),(IP-ASN,6185,no-resolve)))),REJECT-NO-DROP
 ```
 
 - 前三條與 Surge 模組相同。Surge 版的 `extended-matching` 是 Surge 專有的寫法，Loon 文件沒有對應項目，所以拿掉；`DOMAIN-SUFFIX` 本來就涵蓋子網域（`Rule_domain_rule.md`）。`REJECT-DROP` 見 `Policy.md「拒絕策略」`：靜默丟棄。
 - 第四條只針對 `weatherkit.apple.com` 的 QUIC：`MitM.md` 沒有說明 Loon 的 MitM 是否攔截 HTTP/3，Surge 模組則依賴 Surge 預設封鎖 QUIC（見 CHANGELOG v4.0.0），所以 Loon 需要自己擋。用 `REJECT-NO-DROP` 而不是 `REJECT-DROP` 或 `REJECT`：`Policy.md` 寫 QUIC 的 `REJECT` 會對可回包的 IPv4 首包回 ICMP 連接埠不可達，App 能立刻改走 TCP，不必等逾時；但同一份文件也寫普通的 `REJECT` 反覆命中後可能被自動降級成 `REJECT-DROP`（靜默丟棄），`-NO-DROP` 版本則維持拒絕行為。文件沒有說明 IPv6 的 QUIC 是否有快速失敗的機制。協定規則與邏輯規則的最低版本是 Loon 3.1.7（`Rule_protocol_rule.md`、`Rule_logic_rule.md`）。
+- 第五條擋下往 Apple 兩個 ASN（714、6185）的 QUIC，補第四條的缺口（v4.1.1）。
+  - **實測**（Loon 3.5.5 (1037)、iOS 27.0、行動網路、TUN Only）：只有前四條時，重開 Loon 後第一次更新天氣正常，之後就看不到天氣請求經過插件。同時段有大量 QUIC 直連 `17.253.116.x`，Loon 紀錄寫「QUIC Initial SNI inspect found no ClientHello, fail open.」，連線只有 IP、沒有網域，所以第四條不會命中。加入第五條後（未重開 Loon）這些 QUIC 被擋，天氣請求改走 TCP，腳本恢復執行。
+  - **推論**：天氣請求先前走了這些 QUIC 連線而繞過 MitM。內容加密，無法直接確認。
+  - **副作用：這條會擋下所有往這兩個 ASN、且只有 IP 的 QUIC，不只天氣。** 其他 Apple 服務也會受影響，通常會改走 TCP；沒有逐一測試。不能接受時，請在 Loon 停用這條規則，代價是天氣可能再次不被處理。
+  - **涵蓋不到的情況**：`no-resolve` 只比對目標已經是 IP 的連線（`Rule_ip_rule.md`）。另外 2026-12-24 從臺灣查詢，`weatherkit.apple.com` 解析到 Akamai（AS20940），不在這兩個 ASN 內；若天氣以 QUIC 連到 Akamai 且讀不到 SNI，第四、五條都不會命中。
+  - Surge 模組沒有這條：這個問題沒有在 Surge 測過。
 - 插件規則只能使用 `DIRECT`、`REJECT` 系列與 `PROXY`（`Plugin.md「插件規則可用策略」`）。
 
 ## 腳本
@@ -101,13 +108,13 @@ AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP
 
 ## 文件沒寫、需要在真機驗證的事項
 
-下列項目都是「Loon 文件沒有說明」，沒有在 Loon 真機上驗證過：
+下列項目都是「Loon 文件沒有說明」，除第 5 項註明的部分外，沒有在 Loon 真機上逐項驗證過：
 
 1. **`input` 省略預設值的寫法。** 文件寫預設值可省略，沒有給完整範例；插件寫成 `CWA_Token = input,tag=…,desc=…`。若 Loon 無法解析這一行，整個插件的參數會載入失敗。
 2. **`select` 的空字串候選值。** 因此改用 `None`。
 3. **`tag=`、`desc=` 的引號與跳脫。** 文件沒有說明；產生器把文字裡的半形逗號與等號換成全形，並拒絕雙引號。
 4. **參數名稱的字元限制。** 文件沒寫；只用英數字與底線。
-5. **QUIC 規則是否命中。** 文件沒有說明 QUIC（UDP）流量的目標網域是怎麼判斷的，也沒說邏輯規則能否以 `PROTOCOL` 當子規則。規則寫得合乎語法，但是否真的擋得到 HTTP/3 需要實測。
+5. **QUIC 規則。** ASN 規則（第五條）已在一台裝置上確認語法有效且會命中，見上方「規則」。仍未確認的是：網域規則（第四條）在 Loon 讀得到 SNI 時是否命中、IPv6 的 QUIC 能否快速失敗、其他 Apple 服務受到的影響。
 6. **插件裡的遠端腳本能否用物件參數。** `Script_script_v2.md` 寫「Remote Script 作為插件內容解析並擁有插件參數作用域時可以使用」，沒有針對 `script("https://…")` 寫範例。
 7. **`$response.body` 是否已解壓縮。** 文件沒有說明 Loon 傳給腳本的 Body 是否已處理 `Content-Encoding`。若傳進來的仍是 gzip，FlatBuffer 解析會失敗，腳本會放行 Apple 的原始回應（天氣不被替換，但也不會壞）。
 8. **`$httpClient` 對 Range 與壓縮的處理。** 文件沒有說明；QPESUMS 的 Range 請求依賴伺服器回傳未壓縮的區段。

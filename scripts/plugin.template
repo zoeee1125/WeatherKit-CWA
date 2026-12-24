@@ -16,6 +16,7 @@ DOMAIN,weather-analytics-events.apple.com,REJECT-DROP
 DOMAIN-SUFFIX,tthr.apple.com,REJECT-DROP
 DOMAIN,tether.edge.apple,REJECT-DROP
 AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT-NO-DROP
+AND,((PROTOCOL,QUIC),(OR,((IP-ASN,714,no-resolve),(IP-ASN,6185,no-resolve)))),REJECT-NO-DROP
 
 [Script]
 response if ${url} ~= /^https?:\/\/weatherkit\.apple\.com\/api\/v1\/availability\// then script("@@RELEASE_BASE@@/loon.response.bundle.js", @@SCRIPT_ARGUMENT@@) with tag="🌤 WeatherKit.api.v1.availability.response", timeout=10, requires_body=true

@@ -252,21 +252,28 @@ export default class AirQuality {
      * @returns {Array<{pollutantType: string, amount: number, units: string}>}
      */
     static #Pollutants(record) {
+        // 環境部的單位：PM2.5、PM10 為 µg/m³；O3、NO2、SO2、NO、NOx 為 ppb；CO 為 ppm。
+        // schema 的單位列舉只有 ppb 與 µg/m³，CO 因此乘上 1000 換算成 ppb（0.35 ppm = 350 ppb）。
+        // MOENV units: PM2.5 and PM10 in µg/m³; O3, NO2, SO2, NO and NOx in ppb; CO in ppm. The
+        // schema only has ppb and µg/m³, so CO is multiplied by 1000 to be expressed in ppb.
         const mapping = [
-            ["PM2_5", "pm2.5"],
-            ["PM10", "pm10"],
-            ["OZONE", "o3"],
-            ["NO2", "no2"],
-            ["SO2", "so2"],
-            ["CO", "co"],
-            ["NO", "no"],
-            ["NOX", "nox"],
+            ["PM2_5", "pm2.5", "MICROGRAMS_PER_CUBIC_METER", 1],
+            ["PM10", "pm10", "MICROGRAMS_PER_CUBIC_METER", 1],
+            ["OZONE", "o3", "PARTS_PER_BILLION", 1],
+            ["NO2", "no2", "PARTS_PER_BILLION", 1],
+            ["SO2", "so2", "PARTS_PER_BILLION", 1],
+            ["CO", "co", "PARTS_PER_BILLION", 1000],
+            ["NO", "no", "PARTS_PER_BILLION", 1],
+            ["NOX", "nox", "PARTS_PER_BILLION", 1],
         ];
         const pollutants = [];
-        for (const [pollutantType, key] of mapping) {
-            const amount = AirQuality.ToNumber(record[key]);
-            if (amount === undefined) continue;
-            pollutants.push({ pollutantType, amount, units: "MICROGRAMS_PER_CUBIC_METER" });
+        for (const [pollutantType, key, units, factor] of mapping) {
+            const reading = AirQuality.ToNumber(record[key]);
+            if (reading === undefined) continue;
+            // 先放大再四捨五入到小數 3 位，避免 0.35 * 1000 = 350.00000000000006 這類浮點誤差。
+            // Round after scaling to dodge float noise such as 0.35 * 1000 = 350.00000000000006.
+            const amount = factor === 1 ? reading : Math.round(reading * factor * 1000) / 1000;
+            pollutants.push({ pollutantType, amount, units });
         }
         return pollutants;
     }

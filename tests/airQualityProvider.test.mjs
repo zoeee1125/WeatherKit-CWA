@@ -141,10 +141,32 @@ test("air-quality fixture produces a complete WeatherKit fragment", async () => 
     assert.equal(current.metadata.providerName, "環境部");
     assert.equal(current.metadata.sourceType, "STATION");
     assert.equal(current.pollutants.length, 8);
+    // 單位依污染物而定：PM 是 µg/m³，氣態污染物是 ppb（見下一個測試）。
+    // Units depend on the pollutant: PM is µg/m³, the gases are ppb (see the next test).
+    const expectedUnits = { PM2_5: "MICROGRAMS_PER_CUBIC_METER", PM10: "MICROGRAMS_PER_CUBIC_METER" };
     for (const pollutant of current.pollutants) {
         assert.equal(typeof pollutant.amount, "number");
-        assert.equal(pollutant.units, "MICROGRAMS_PER_CUBIC_METER");
+        assert.equal(pollutant.units, expectedUnits[pollutant.pollutantType] ?? "PARTS_PER_BILLION", pollutant.pollutantType);
     }
+});
+
+test("pollutants carry the units MOENV reports, using only enum values the schema supports", async () => {
+    const provider = new AirQuality(parameters, "", { useFixture: true });
+    const current = await provider.Current();
+    const byType = Object.fromEntries(current.pollutants.map(pollutant => [pollutant.pollutantType, pollutant]));
+
+    // 細懸浮微粒與懸浮微粒：µg/m³。
+    assert.deepEqual(byType.PM2_5, { pollutantType: "PM2_5", amount: 20, units: "MICROGRAMS_PER_CUBIC_METER" });
+    assert.deepEqual(byType.PM10, { pollutantType: "PM10", amount: 35, units: "MICROGRAMS_PER_CUBIC_METER" });
+    // 臭氧、二氧化氮、二氧化硫、一氧化氮、氮氧化物：ppb。
+    assert.deepEqual(byType.OZONE, { pollutantType: "OZONE", amount: 58, units: "PARTS_PER_BILLION" });
+    assert.deepEqual(byType.NO2, { pollutantType: "NO2", amount: 7, units: "PARTS_PER_BILLION" });
+    assert.deepEqual(byType.SO2, { pollutantType: "SO2", amount: 1.6, units: "PARTS_PER_BILLION" });
+    assert.deepEqual(byType.NO, { pollutantType: "NO", amount: 1.2, units: "PARTS_PER_BILLION" });
+    assert.deepEqual(byType.NOX, { pollutantType: "NOX", amount: 8.2, units: "PARTS_PER_BILLION" });
+    // 一氧化碳環境部以 ppm 發布，schema 沒有 ppm 列舉，所以換算成 ppb：0.35 ppm = 350 ppb。
+    // MOENV reports CO in ppm and the schema has no ppm enum, so it is converted to ppb.
+    assert.deepEqual(byType.CO, { pollutantType: "CO", amount: 350, units: "PARTS_PER_BILLION" });
 });
 
 test("air-quality provider requires an API key unless a fixture is used", async () => {

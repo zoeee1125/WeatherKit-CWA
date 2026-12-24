@@ -1,6 +1,6 @@
 # 🌤 WeatherKit-CWA
 
-把 iOS / iPadOS / macOS 內建「天氣」的資料來源切換到臺灣中央氣象署（CWA），空氣品質則使用環境部資料。僅支援 [Surge](https://nssurge.com/)。
+把 iOS / iPadOS / macOS 內建「天氣」的資料來源切換到臺灣中央氣象署（CWA），空氣品質則使用環境部資料。支援 [Surge](https://nssurge.com/)（模組）與 Loon（插件，需要 3.5.1 (983) 以上）。
 
 本專案衍生自 [NSRingo/WeatherKit](https://github.com/NSRingo/WeatherKit)，已大幅修改。授權與署名見 [授權](#授權)。
 
@@ -28,9 +28,22 @@
 
 訂閱一次即可，之後發布新版本時 Surge 會自動更新。完整說明、資料集對應與已知限制見 [docs/cwa-provider.md](docs/cwa-provider.md)。
 
+### Loon
+
+1. 在 Loon 啟用 MitM 並信任 Loon 的憑證；插件會把 `weatherkit.apple.com` 加入 MitM 主機名稱。
+2. 在 Loon 新增插件，網址：
+
+   ```text
+   https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/WeatherKit-CWA.plugin
+   ```
+
+3. 在插件參數填入 `CWA_Token`；要使用環境部空氣品質時再填 `MOENV_Token`。
+
+Loon 的參數與 Surge 同名；Loon 沒有多選控制項，所以 `DataSets` 改成六個開關（`DataSets_airQuality` 等，預設全開），國家代碼的「不覆寫」選項叫 `None`。與 Surge 的完整差異、每個選擇依據的 Loon 文件，以及文件沒寫而尚未在真機驗證的事項，見 [docs/loon.md](docs/loon.md)。
+
 ## 模組參數
 
-設定只來自模組參數（`#!arguments`）的預設值與你在 Surge 內修改的值，沒有其他來源。
+設定只來自模組參數（`#!arguments`）的預設值與你在 Surge 內修改的值，沒有其他來源。Loon 的插件參數（`[Argument]`）由同一份定義（`config/params.mjs`）產生，名稱相同，見 [docs/loon.md](docs/loon.md)。
 
 | 參數 | 預設 | 說明 |
 | --- | --- | --- |
@@ -68,6 +81,8 @@ Apple 對臺灣不回 `weatherAlerts` 資料槽，模組會自行組出完整集
 
 這三條沿用上游模組的設定，只針對上表的主機名稱。如果你不想封鎖，請在 Surge 內編輯或停用這幾條規則。Surge 手冊沒有說明 `REJECT-DROP` 的確切行為，這裡也不做額外保證。
 
+Loon 插件的 `[Rule]` 有同樣三條（Loon 沒有 `extended-matching`，所以沒有這個選項），另外多一條只針對 `weatherkit.apple.com` 的 QUIC 拒絕：`AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT`。Loon 文件沒有說明 MitM 是否攔截 HTTP/3，這一條讓天氣 App 改走 TCP；它是否真的命中尚未在真機驗證。
+
 ## 建置
 
 需要 Node.js 22.15 或更新版本。
@@ -75,8 +90,15 @@ Apple 對臺灣不回 `weatherAlerts` 資料槽，模組會自行組出完整集
 ```bash
 npm ci
 npm test       # 先建置，再執行 node --test tests/*.test.mjs
-npm run build  # 產生 dist/request.bundle.js、response.bundle.js、notify.bundle.js 與 dist/WeatherKit-CWA.sgmodule
+npm run build  # 產生 dist/ 下的檔案（見下表）
 ```
+
+| 平台 | 檔案 |
+| --- | --- |
+| Surge | `WeatherKit-CWA.sgmodule`、`request.bundle.js`、`response.bundle.js`、`notify.bundle.js` |
+| Loon | `WeatherKit-CWA.plugin`、`loon.request.bundle.js`、`loon.response.bundle.js`、`loon.notify.bundle.js` |
+
+兩個平台的 bundle 由同一份原始碼建置；Loon 的 bundle 在建置時換入 Loon 的平台轉接層（`src/lib/loon.mjs`、`src/lib/settings.loon.mjs`），並先載入缺少的 Web 全域的 polyfill（`src/lib/polyfill.loon.mjs`）。`tests/loon*.test.mjs` 在只有 Loon 文件所列全域的沙箱中執行建置好的 bundle。
 
 推送 `vX.Y.Z` 標籤會觸發 GitHub Actions：以標籤寫入版本、測試，並把 `dist/*` 發布為最新的 Release。版本紀錄見 [CHANGELOG.md](CHANGELOG.md)。
 

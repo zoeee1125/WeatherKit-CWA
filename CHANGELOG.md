@@ -1,3 +1,17 @@
+## v4.1.0
+
+### 🆕 New Features
+  * 新增 Loon 插件 `WeatherKit-CWA.plugin`（需要 Loon 3.5.1 (983) 以上，使用新版 Script 語法）：訂閱網址為 `https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/WeatherKit-CWA.plugin`。參數與 Surge 模組同名，`DataSets` 因為 Loon 沒有多選控制項而展開成六個開關（`DataSets_airQuality`、`DataSets_currentWeather`、`DataSets_forecastDaily`、`DataSets_forecastHourly`、`DataSets_forecastNextHour`、`DataSets_weatherAlerts`，預設全開），`AirQuality_CountryOverride` 的「不覆寫」選項在 Loon 叫 `None`。細節與尚未在真機驗證的事項見 [docs/loon.md](docs/loon.md)。
+  * 新增三個 Loon 腳本：`loon.request.bundle.js`、`loon.response.bundle.js`、`loon.notify.bundle.js`。
+
+### 🛠️ Changes
+  * 插件與 Surge 模組由同一份 `config/params.mjs` 產生（`scripts/build-plugin.mjs`、`scripts/build-module.mjs`）。
+  * Loon 的 bundle 與 Surge 的由同一份原始碼建置，建置時換入 Loon 的平台轉接層：`$httpClient` 的逾時以毫秒送出並明確驗證 TLS 憑證、二進位回應自行解碼、`$notification.post` 與 `$done` 依 Loon 的簽章、`$argument` 當物件解析。
+  * Loon 的 bundle 在載入時補上缺少的 `URL`、`URLSearchParams`、`TextEncoder`、`TextDecoder`（Loon 文件沒有承諾這些全域，也沒有 `engine=webview`）；Surge 的 bundle 不含這些程式碼。
+  * 插件的 `[Rule]` 沿用三條遙測封鎖規則，另加只針對 `weatherkit.apple.com` 的 QUIC 拒絕。
+  * Release 發布前檢查 Surge 與 Loon 的八個檔案都存在。
+  * Surge 模組與三支 Surge 腳本不變：與上一版相比，只有建置日期不同。
+
 ## v4.0.2
 
 ### 🆕 New Features

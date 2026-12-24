@@ -5,7 +5,7 @@
 ## 前置條件
 
 1. 在 <https://opendata.cwa.gov.tw/> 註冊會員，並在會員中心取得授權碼（形如 `CWA-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX`）。
-2. 使用 Surge 安裝 `WeatherKit-CWA` 模組，啟用 HTTPS 解密（MITM），並信任 Surge 憑證。
+2. 使用 Surge 安裝 `WeatherKit-CWA` 模組，啟用 HTTPS 解密（MITM），並信任 Surge 憑證。使用 Loon 的人改裝 `WeatherKit-CWA.plugin`，做法與差異見 [docs/loon.md](loon.md)。
 3. 請求座標必須能解析到臺灣地區的鄉鎮市區；距離最近的鄉鎮市區中心超過 50 km 時不會替換。
 
 ## 設定

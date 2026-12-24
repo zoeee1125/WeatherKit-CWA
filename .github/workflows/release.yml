@@ -32,6 +32,12 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
       - name: Build and test
         run: npm test
+      # 插件與模組的腳本網址都指向 releases/latest/download/，缺任何一個檔案使用者就會抓到 404。
+      - name: Check release assets
+        run: |
+          for file in WeatherKit-CWA.sgmodule request.bundle.js response.bundle.js notify.bundle.js WeatherKit-CWA.plugin loon.request.bundle.js loon.response.bundle.js loon.notify.bundle.js; do
+            test -s "dist/$file" || { echo "missing release asset: dist/$file" >&2; exit 1; }
+          done
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

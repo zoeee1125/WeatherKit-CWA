@@ -48,5 +48,5 @@
         "flatbuffers": "^24.12.23",
         "weatherkit-schema": "file:packages/weatherkit-schema"
     },
-    "version": "4.0.2"
+    "version": "4.1.0"
 }

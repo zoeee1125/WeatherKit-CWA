@@ -52,6 +52,20 @@ test("Release：tag vX.Y.Z 觸發，以 tag 寫入版本、npm ci、npm test，�
     assert.doesNotMatch(text, /run:[^\n]*\$\{\{/);
 });
 
+test("Release：發布前檢查 Surge 與 Loon 的八個檔案都存在，且都在 dist/ 下（由 files: dist/* 發布）", async () => {
+    const text = await read("release.yml");
+    const check = text.slice(text.indexOf("name: Check release assets"), text.indexOf("name: Upload artifact"));
+    assert.ok(check.length > 0 && text.indexOf("name: Check release assets") > text.indexOf("run: npm test"), "檢查步驟在測試之後");
+    for (const file of ["WeatherKit-CWA.sgmodule", "request.bundle.js", "response.bundle.js", "notify.bundle.js", "WeatherKit-CWA.plugin", "loon.request.bundle.js", "loon.response.bundle.js", "loon.notify.bundle.js"]) {
+        assert.ok(check.includes(file), file);
+    }
+    // 每個檔案都是 npm run build 的產物，而且 dist 整包上傳。
+    assert.match(text, /path: \|\n\s+CHANGELOG\.md\n\s+dist\n/);
+    assert.match(text, /files: dist\/\*/);
+    const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+    assert.match(pkg.scripts.build, /build-plugin\.mjs/);
+});
+
 test("Release：只有發布的 job 有 contents: write", async () => {
     // 註解不算設定。
     const text = (await read("release.yml")).replace(/^\s*#.*$/gm, "");

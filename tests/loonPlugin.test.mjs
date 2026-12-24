@@ -302,6 +302,22 @@ test("tag 與 desc 的文字處理：半形逗號與等號換全形、換行換�
     assert.throws(() => loonText('say "hi"'), /雙引號/);
 });
 
+test("README、docs/loon.md 與 CHANGELOG 涵蓋 Loon 的訂閱網址、每個參數、QUIC 規則與版本", async () => {
+    const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+    const guide = await readFile(new URL("../docs/loon.md", import.meta.url), "utf8");
+    const changelog = await readFile(new URL("../CHANGELOG.md", import.meta.url), "utf8");
+    assert.ok(readme.includes(`${releaseBase}/WeatherKit-CWA.plugin`));
+    assert.ok(readme.includes("AND,((PROTOCOL,QUIC),(DOMAIN,weatherkit.apple.com)),REJECT"));
+    assert.ok(readme.includes("docs/loon.md"));
+    for (const { name } of loonArguments(params)) assert.ok(guide.includes(`\`${name}\``) || guide.includes(name), `docs/loon.md 沒有提到 ${name}`);
+    for (const file of ["loon.request.bundle.js", "loon.response.bundle.js", "loon.notify.bundle.js", "WeatherKit-CWA.plugin"]) assert.ok(readme.includes(file), file);
+    assert.match(changelog, /^## v4\.1\.0$/m);
+    assert.equal(/^## v(\d+\.\d+\.\d+)$/m.exec(changelog)[1], pkg.version, "CHANGELOG 最上面一筆是目前的版本");
+    // 文件沒寫的事項必須明說，不能被寫成已驗證。
+    assert.match(guide, /文件沒寫、需要在真機驗證/);
+    assert.doesNotMatch(guide + readme, /已在 Loon 真機驗證|實機驗證通過/);
+});
+
 test("指令列：node scripts/build-plugin.mjs 產生與 buildPlugin 相同的檔案；錯誤以結束碼 1 失敗", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "loon-plugin-"));
     try {

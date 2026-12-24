@@ -57,7 +57,7 @@ async function withMoenvOnly(callback) {
 
 async function respond({ slots, dataSets }) {
     return withArgument(
-        argumentFor({ CWA_Token: "cwa-token", MOENV_Token: "moenv-token", Weather_Provider: "CWA", AirQuality_Provider: "Environment", DataSets: dataSets }),
+        argumentFor({ CWA_Token: "cwa-token", MOENV_Token: "moenv-token", AirQuality_Provider: "Environment", DataSets: dataSets }),
         async () => {
             const response = await Response(
                 { headers: {}, url: `https://weatherkit.apple.com/api/v2/weather/en-US/${TAIPEI.latitude}/${TAIPEI.longitude}?country=TW&dataSets=${dataSets.join(",")}` },

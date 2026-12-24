@@ -100,7 +100,9 @@ export async function Request($request, options = {}) {
                                     // 可改寫成其他支援地區以借用該地區的空氣品質路徑。
                                     // The air-quality slot follows the country parameter; Taiwan is not on
                                     // Apple's supported list, so it can be rewritten to a supported region.
-                                    if (Settings?.AirQuality?.CountryOverride) {
+                                    // 只改寫臺灣座標：國外地點保留 Apple 送出的國家代碼，原生資料不受影響。
+                                    // Only Taiwan coordinates are rewritten; other places keep Apple's country.
+                                    if (Settings?.AirQuality?.CountryOverride && new CWA(parameters).location) {
                                         Console.info("☑️ AirQuality.CountryOverride", `${url.searchParams.get("country")} -> ${Settings.AirQuality.CountryOverride}`);
                                         url.searchParams.set("country", Settings.AirQuality.CountryOverride);
                                         Console.info("✅ AirQuality.CountryOverride", url.searchParams.get("country"));

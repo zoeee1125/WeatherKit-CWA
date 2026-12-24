@@ -19,8 +19,25 @@ test("air-quality country override rewrites the country sent to Apple", async ()
     assert.equal(await requestCountry(argumentFor({ AirQuality_CountryOverride: "JP" })), "JP");
 });
 
-test("air-quality country override ships empty by default", () => {
+test("air-quality country override leaves places outside Taiwan alone", async () => {
+    const tokyo = "https://weatherkit.apple.com/api/v2/weather/ja-JP/35.681/139.767?dataSets=airQuality&country=JP";
+    for (const argument of [argumentFor(), argumentFor({ AirQuality_CountryOverride: "US" })]) {
+        await withArgument(argument, async () => {
+            const { $request } = await Request({ headers: {}, method: "GET", url: tokyo });
+            assert.equal(new URL($request.url).searchParams.get("country"), "JP");
+        });
+    }
+});
+
+test("air-quality country override fills in TW for a Taiwan coordinate", async () => {
+    await withArgument(argumentFor(), async () => {
+        const { $request } = await Request({ headers: {}, method: "GET", url: weatherUrl.replace("&country=TW", "") });
+        assert.equal(new URL($request.url).searchParams.get("country"), "TW");
+    });
+});
+
+test("air-quality country override ships TW by default", () => {
     const settings = defaultSettings();
-    assert.equal(settings.AirQuality.CountryOverride, "");
+    assert.equal(settings.AirQuality.CountryOverride, "TW");
     assert.equal(settings.AirQuality.Provider, "Environment");
 });

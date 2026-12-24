@@ -135,7 +135,7 @@ test("the request scripts answer coordinate identifiers through the CWA provider
     const originalArgument = globalThis.$argument;
     const originalHttpClient = globalThis.$httpClient;
     const requestedDatasets = [];
-    globalThis.$argument = argumentFor({ CWA_Token: "token", WeatherAlerts_Provider: "CWA" });
+    globalThis.$argument = argumentFor({ CWA_Token: "token" });
     globalThis.$httpClient = {
         get(request, callback) {
             const dataset = new URL(request.url).pathname.split("/").at(-1);
@@ -168,36 +168,6 @@ test("the request scripts answer coordinate identifiers through the CWA provider
     }
 });
 
-test("the request scripts keep an Apple-compatible empty array when the provider is WeatherKit", async () => {
-    const originalArgument = globalThis.$argument;
-    const originalHttpClient = globalThis.$httpClient;
-    let requestCount = 0;
-    globalThis.$argument = argumentFor({ WeatherAlerts_Provider: "WeatherKit" });
-    globalThis.$httpClient = {
-        get(_request, callback) {
-            requestCount++;
-            callback(undefined, { headers: {}, status: 200 }, JSON.stringify({ success: "true" }));
-        },
-    };
-
-    try {
-        for (const handler of [processRequest]) {
-            const { $response } = await handler({
-                method: "GET",
-                url: "https://weatherkit.apple.com/api/v1/weatherAlerts?lang=zh-Hant-TW&ids=25.037,121.566",
-                headers: {},
-            });
-
-            assert.equal($response.status, 200);
-            assert.deepEqual(JSON.parse($response.body), []);
-        }
-        assert.equal(requestCount, 0);
-    } finally {
-        globalThis.$argument = originalArgument;
-        globalThis.$httpClient = originalHttpClient;
-    }
-});
-
 test("the request scripts keep an Apple-compatible empty array for non-coordinate identifiers", async () => {
     for (const handler of [processRequest]) {
         const { $response } = await handler({
@@ -214,7 +184,7 @@ test("the request scripts keep an Apple-compatible empty array for non-coordinat
 test("the request scripts keep an Apple-compatible empty array when the CWA fetch fails", async () => {
     const originalArgument = globalThis.$argument;
     const originalHttpClient = globalThis.$httpClient;
-    globalThis.$argument = argumentFor({ CWA_Token: "token", WeatherAlerts_Provider: "CWA" });
+    globalThis.$argument = argumentFor({ CWA_Token: "token" });
     globalThis.$httpClient = {
         get(_request, _callback) {
             throw new Error("CWA unavailable");
@@ -264,7 +234,7 @@ test("response tolerates an Apple payload without the weatherAlerts slot", async
     const { Builder, ByteBuffer } = await import("flatbuffers");
 
     const originalArgument = globalThis.$argument;
-    globalThis.$argument = argumentFor({ CWA_Token: "token", DataSets: ["weatherAlerts"], WeatherAlerts_Provider: "CWA" });
+    globalThis.$argument = argumentFor({ CWA_Token: "token", DataSets: ["weatherAlerts"] });
 
     try {
         // 建立一個完全沒有 weatherAlerts slot 的根資料表。

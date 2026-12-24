@@ -11,7 +11,7 @@
 | 目前天氣、逐時與每日預報、天氣警特報、未來一小時降水 | 中央氣象署（CWA） | `CWA_Token`，於 <https://opendata.cwa.gov.tw/> 取得 |
 | 空氣品質 | 環境部 | `MOENV_Token`，於 <https://data.moenv.gov.tw/api_term> 取得 |
 
-資料源都可以改選 `WeatherKit`，模組便完全保留 Apple 原始資料。
+中央氣象署的項目固定啟用；不想替換某一項時，從 `DataSets` 移除即可。空氣品質可用 `AirQuality_Provider` 改選 `WeatherKit`，保留 Apple 原始資料。
 
 ## 快速開始
 
@@ -36,12 +36,9 @@
 | --- | --- | --- |
 | `CWA_Token` | 空 | 中央氣象署授權碼 |
 | `MOENV_Token` | 空 | 環境部 API key |
-| `Weather_Provider` | `CWA` | 目前天氣與逐時、每日預報的資料源：`WeatherKit` 或 `CWA` |
-| `WeatherAlerts_Provider` | `CWA` | 天氣警特報的資料源：`WeatherKit` 或 `CWA` |
-| `NextHour_Provider` | `CWA` | 未來一小時降水的資料源：`WeatherKit` 或 `CWA` |
 | `RainAlert_Mode` | `Auto` | 降雨通知方式：`Auto`、`Weather`、`Cron` |
 | `AirQuality_Provider` | `Environment` | 空氣品質的資料源：`WeatherKit` 或 `Environment` |
-| `AirQuality_CountryOverride` | 空 | 改寫送給 Apple 的國家代碼：空、`CN`、`JP`、`US`、`HK` |
+| `AirQuality_CountryOverride` | `TW` | 查詢臺灣座標時改寫送給 Apple 的國家代碼：`TW`、空（不改寫）、`CN`、`JP`、`US`、`HK` |
 | `DataSets` | 六個資料集全選 | 要處理的資料集，以 `\|` 分隔（見下） |
 | `LogLevel` | `WARN` | `OFF`、`ERROR`、`WARN`、`INFO`、`DEBUG`、`ALL` |
 

@@ -13,36 +13,36 @@ export interface Settings {
     DataSets: ('airQuality' | 'currentWeather' | 'forecastDaily' | 'forecastHourly' | 'forecastNextHour' | 'weatherAlerts')[];
     Weather: {
         /**
-         * [天氣] 資料源（模組參數 `Weather_Provider`）
+         * [天氣] 資料源（固定值）
          *
          * - `'WeatherKit'` - WeatherKit（不替換）
          * - `'CWA'` - 中央氣象署（臺灣）
          *
          * @defaultValue "CWA"
          */
-        Provider: 'WeatherKit' | 'CWA';
+        Provider: 'CWA';
     };
     WeatherAlerts: {
         /**
-         * [天氣警特報] 資料源（模組參數 `WeatherAlerts_Provider`）
+         * [天氣警特報] 資料源（固定值）
          *
          * - `'WeatherKit'` - WeatherKit（不修改）
          * - `'CWA'` - 中央氣象署（臺灣）
          *
          * @defaultValue "CWA"
          */
-        Provider: 'WeatherKit' | 'CWA';
+        Provider: 'CWA';
     };
     NextHour: {
         /**
-         * [未來一小時降水] 資料源（模組參數 `NextHour_Provider`）
+         * [未來一小時降水] 資料源（固定值）
          *
          * - `'WeatherKit'` - WeatherKit（不修改）
          * - `'CWA'` - 中央氣象署（臺灣）
          *
          * @defaultValue "CWA"
          */
-        Provider: 'WeatherKit' | 'CWA';
+        Provider: 'CWA';
     };
     RainAlert: {
         /**
@@ -77,7 +77,7 @@ export interface Settings {
          *
          * @defaultValue ""
          */
-        CountryOverride: '' | 'CN' | 'JP' | 'US' | 'HK';
+        CountryOverride: 'TW' | '' | 'CN' | 'JP' | 'US' | 'HK';
         /**
          * 內部開關，不是模組參數，固定為 false。
          */

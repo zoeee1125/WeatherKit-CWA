@@ -184,7 +184,7 @@ async function runResponseHandler(handler, request, response) {
 test("response builds a weatherAlerts slot when Apple omits it", async () => {
     const originalArgument = globalThis.$argument;
     const originalWeatherAlert = CWA.prototype.WeatherAlert;
-    globalThis.$argument = argumentFor({ CWA_Token: "test-token", DataSets: ["weatherAlerts"], WeatherAlerts_Provider: "CWA" });
+    globalThis.$argument = argumentFor({ CWA_Token: "test-token", DataSets: ["weatherAlerts"] });
     // 直接餵入中央氣象署的來源結構，避免測試連外。
     // Feed the CWA source structure directly so the test stays offline.
     CWA.prototype.WeatherAlert = async () => createSource();
@@ -220,7 +220,7 @@ test("response builds a weatherAlerts slot when Apple omits it", async () => {
 test("response fills an empty Apple weatherAlerts slot with provider alerts", async () => {
     const originalArgument = globalThis.$argument;
     const originalWeatherAlert = CWA.prototype.WeatherAlert;
-    globalThis.$argument = argumentFor({ CWA_Token: "test-token", DataSets: ["weatherAlerts"], WeatherAlerts_Provider: "CWA" });
+    globalThis.$argument = argumentFor({ CWA_Token: "test-token", DataSets: ["weatherAlerts"] });
     CWA.prototype.WeatherAlert = async () => createSource();
 
     try {
@@ -244,7 +244,7 @@ test("response fills an empty Apple weatherAlerts slot with provider alerts", as
 test("response keeps the slot absent when the provider has no active warning", async () => {
     const originalArgument = globalThis.$argument;
     const originalWeatherAlert = CWA.prototype.WeatherAlert;
-    globalThis.$argument = argumentFor({ CWA_Token: "test-token", DataSets: ["weatherAlerts"], WeatherAlerts_Provider: "CWA" });
+    globalThis.$argument = argumentFor({ CWA_Token: "test-token", DataSets: ["weatherAlerts"] });
     CWA.prototype.WeatherAlert = async () => ({ ...createSource(), alerts: [] });
 
     try {

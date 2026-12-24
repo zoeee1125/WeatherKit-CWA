@@ -20,16 +20,16 @@ const upstreamBranding = new RegExp(["i", "Ringo"].join(""), "i");
 const releaseBase = "https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download";
 
 const expectedArguments =
-    "CWA_Token,MOENV_Token,Weather_Provider:CWA,WeatherAlerts_Provider:CWA,NextHour_Provider:CWA,RainAlert_Mode:Auto,AirQuality_Provider:Environment,AirQuality_CountryOverride,DataSets:airQuality|currentWeather|forecastDaily|forecastHourly|forecastNextHour|weatherAlerts,LogLevel:WARN";
+    "CWA_Token,MOENV_Token,RainAlert_Mode:Auto,AirQuality_Provider:Environment,AirQuality_CountryOverride:TW,DataSets:airQuality|currentWeather|forecastDaily|forecastHourly|forecastNextHour|weatherAlerts,LogLevel:WARN";
 const expectedScriptArgument =
-    "CWA_Token={{{CWA_Token}}}&MOENV_Token={{{MOENV_Token}}}&Weather_Provider={{{Weather_Provider}}}&WeatherAlerts_Provider={{{WeatherAlerts_Provider}}}&NextHour_Provider={{{NextHour_Provider}}}&RainAlert_Mode={{{RainAlert_Mode}}}&AirQuality_Provider={{{AirQuality_Provider}}}&AirQuality_CountryOverride={{{AirQuality_CountryOverride}}}&DataSets={{{DataSets}}}&LogLevel={{{LogLevel}}}";
+    "CWA_Token={{{CWA_Token}}}&MOENV_Token={{{MOENV_Token}}}&RainAlert_Mode={{{RainAlert_Mode}}}&AirQuality_Provider={{{AirQuality_Provider}}}&AirQuality_CountryOverride={{{AirQuality_CountryOverride}}}&DataSets={{{DataSets}}}&LogLevel={{{LogLevel}}}";
 const defaultSettings = {
     DataSets: ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "forecastNextHour", "weatherAlerts"],
     Weather: { Provider: "CWA" },
     WeatherAlerts: { Provider: "CWA" },
     NextHour: { Provider: "CWA" },
     RainAlert: { Mode: "Auto" },
-    AirQuality: { Provider: "Environment", CountryOverride: "", UseFixture: false },
+    AirQuality: { Provider: "Environment", CountryOverride: "TW", UseFixture: false },
     API: { CWA: { Token: "" }, Environment: { Token: "" } },
     LogLevel: "WARN",
 };
@@ -211,9 +211,6 @@ test("CWA-only settings expose the provider, datasets, token, and Traditional Ch
     assert.deepEqual(Object.fromEntries(params.map(param => [param.name, param.path.join(".")])), {
         CWA_Token: "API.CWA.Token",
         MOENV_Token: "API.Environment.Token",
-        Weather_Provider: "Weather.Provider",
-        WeatherAlerts_Provider: "WeatherAlerts.Provider",
-        NextHour_Provider: "NextHour.Provider",
         RainAlert_Mode: "RainAlert.Mode",
         AirQuality_Provider: "AirQuality.Provider",
         AirQuality_CountryOverride: "AirQuality.CountryOverride",
@@ -222,12 +219,10 @@ test("CWA-only settings expose the provider, datasets, token, and Traditional Ch
     });
     assert.doesNotMatch(paramsText + module, /Storage|BoxJs|PersistentStore/);
 
-    // 天氣與天氣警特報只提供 WeatherKit 與中央氣象署。
-    // Weather and weather alerts only offer WeatherKit and CWA.
-    assert.equal(byName.Weather_Provider.default, "CWA");
-    assert.deepEqual(values(byName.Weather_Provider), ["WeatherKit", "CWA"]);
-    assert.equal(byName.WeatherAlerts_Provider.default, "CWA");
-    assert.deepEqual(values(byName.WeatherAlerts_Provider), ["WeatherKit", "CWA"]);
+    // 天氣、警特報、未來一小時降水固定使用中央氣象署，不開放使用者編輯。
+    // Weather, alerts and next-hour are fixed to CWA and are not user-editable.
+    for (const name of ["Weather_Provider", "WeatherAlerts_Provider", "NextHour_Provider"]) assert.equal(byName[name], undefined);
+    assert.doesNotMatch(module, /Weather_Provider|WeatherAlerts_Provider|NextHour_Provider/);
     assert.doesNotMatch(paramsText + module, /ColorfulClouds|QWeather|WAQI/);
     assert.equal(byName.AirQuality_Provider.default, "Environment");
     assert.deepEqual(values(byName.AirQuality_Provider), ["WeatherKit", "Environment"]);
@@ -261,7 +256,7 @@ test("CWA-only settings expose the provider, datasets, token, and Traditional Ch
     // The complete default Settings without any $argument; their only source is config/params.mjs.
     assert.deepEqual(parseSettings(undefined), {
         API: { CWA: { Token: "" }, Environment: { Token: "" } },
-        AirQuality: { CountryOverride: "", Provider: "Environment", UseFixture: false },
+        AirQuality: { CountryOverride: "TW", Provider: "Environment", UseFixture: false },
         DataSets: ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "forecastNextHour", "weatherAlerts"],
         LogLevel: "WARN",
         NextHour: { Provider: "CWA" },
@@ -271,7 +266,7 @@ test("CWA-only settings expose the provider, datasets, token, and Traditional Ch
     });
     assert.doesNotMatch(database, /\bSettings:\s*\{/);
 
-    assert.match(types, /Provider: 'WeatherKit' \| 'CWA'/);
+    assert.match(types, /Provider: 'WeatherKit' \| 'Environment'/);
     assert.match(types, /Mode: 'Auto' \| 'Weather' \| 'Cron'/);
     assert.doesNotMatch(types, /Storage/);
     assert.doesNotMatch(types, upstreamBranding);
@@ -436,7 +431,6 @@ test("module defaults round-trip through Surge substitution into the expected Se
                 CWA_Token: " CWA-12345678-ABCD-EF01-2345-6789ABCDEF01 ",
                 MOENV_Token: "moenv-key",
                 DataSets: "currentWeather|weatherAlerts",
-                Weather_Provider: "WeatherKit",
                 AirQuality_Provider: "WeatherKit",
                 AirQuality_CountryOverride: "JP",
                 RainAlert_Mode: "Cron",
@@ -447,7 +441,6 @@ test("module defaults round-trip through Surge substitution into the expected Se
         {
             ...defaultSettings,
             DataSets: ["currentWeather", "weatherAlerts"],
-            Weather: { Provider: "WeatherKit" },
             RainAlert: { Mode: "Cron" },
             AirQuality: { Provider: "WeatherKit", CountryOverride: "JP", UseFixture: false },
             API: { CWA: { Token: "CWA-12345678-ABCD-EF01-2345-6789ABCDEF01" }, Environment: { Token: "moenv-key" } },
@@ -464,19 +457,19 @@ test("module defaults round-trip through Surge substitution into the expected Se
     for (const noDefault of ["", null]) {
         const settings = parseSettings(await substitute({ MOENV_Token: "only-moenv" }, noDefault), collectingLogger());
         assert.deepEqual(settings.API, { CWA: { Token: "" }, Environment: { Token: "only-moenv" } });
-        assert.equal(settings.AirQuality.CountryOverride, "");
+        assert.equal(settings.AirQuality.CountryOverride, "TW");
     }
 
     // 非法的列舉值退回預設值並 warn；warn 只帶參數名稱，不帶值。
     // Invalid enum values fall back to the default and warn with the parameter name only.
     const logger = collectingLogger();
-    const invalid = parseSettings(await substitute({ Weather_Provider: "QWeather", LogLevel: "verbose", AirQuality_CountryOverride: "TW" }), logger);
-    assert.equal(invalid.Weather.Provider, "CWA");
+    const invalid = parseSettings(await substitute({ AirQuality_Provider: "QWeather", LogLevel: "verbose", AirQuality_CountryOverride: "XX" }), logger);
+    assert.equal(invalid.AirQuality.Provider, "Environment");
     assert.equal(invalid.LogLevel, "WARN");
-    assert.equal(invalid.AirQuality.CountryOverride, "");
+    assert.equal(invalid.AirQuality.CountryOverride, "TW");
     assert.equal(logger.messages.length, 3);
-    assert.ok(logger.messages.some(message => message.includes("Weather_Provider")));
-    assert.ok(logger.messages.every(message => !/QWeather|verbose|TW/.test(message)));
+    assert.ok(logger.messages.some(message => message.includes("AirQuality_Provider")));
+    assert.ok(logger.messages.every(message => !/QWeather|verbose|XX/.test(message)));
 
     // 值含等號：只在第一個 = 分鍵值，其餘保留在值裡；值不做 URL decode。
     // Values containing "=" split on the first "=" only; values are not URL-decoded.
@@ -515,7 +508,7 @@ test("buildModule keeps Surge placeholders, uses SOURCE_DATE_EPOCH, and matches 
 test("buildModule rejects invalid parameters, templates, and package metadata", async () => {
     const [template, pkg] = await Promise.all([readTemplate(), packageJson()]);
     const withParam = (index, patch) => params.map((param, i) => (i === index ? { ...param, ...patch } : param));
-    const weather = params.findIndex(param => param.name === "Weather_Provider");
+    const weather = params.findIndex(param => param.name === "AirQuality_Provider");
     const dataSets = params.findIndex(param => param.name === "DataSets");
     const cases = [
         ["點號名稱", { params: withParam(weather, { name: "Weather.Provider" }) }, /只能用英數字與底線/],

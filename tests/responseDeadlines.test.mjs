@@ -71,7 +71,7 @@ async function withHttp(handler, callback) {
 const isCwa = request => request.url.includes("opendata.cwa.gov.tw");
 const isMoenv = request => request.url.includes("data.moenv.gov.tw");
 
-const settings = overrides => argumentFor({ CWA_Token: "cwa-token", MOENV_Token: "moenv-token", Weather_Provider: "CWA", AirQuality_Provider: "Environment", NextHour_Provider: "CWA", WeatherAlerts_Provider: "CWA", ...overrides });
+const settings = overrides => argumentFor({ CWA_Token: "cwa-token", MOENV_Token: "moenv-token", AirQuality_Provider: "Environment", ...overrides });
 
 async function respond({ slots, dataSets, deadlineMs, argumentOverrides = {} }) {
     const names = dataSets;

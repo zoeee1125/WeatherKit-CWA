@@ -47,8 +47,6 @@ test("response never encodes an absent slot as a non-object patch entry", async 
         argumentFor({
             AirQuality_Provider: "Environment",
             DataSets: ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "weatherAlerts"],
-            Weather_Provider: "CWA",
-            WeatherAlerts_Provider: "CWA",
         }),
         async () => {
             // 根資料表完全沒有任何 slot，模擬 Apple 省略全部資料。
@@ -69,7 +67,7 @@ test("response never encodes an absent slot as a non-object patch entry", async 
 });
 
 test("response keeps an existing slot when its injection yields nothing", async () => {
-    await withArgument(argumentFor({ DataSets: ["weatherAlerts"], WeatherAlerts_Provider: "CWA" }), async () => {
+    await withArgument(argumentFor({ DataSets: ["weatherAlerts"] }), async () => {
         // 保留一個空的 weatherAlerts slot，但沒有 API key 可注入內容。
         // Keep an empty weatherAlerts slot while no API key is available for injection.
         const bodyBytes = createWeatherRoot([6]);

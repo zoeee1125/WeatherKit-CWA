@@ -1,3 +1,9 @@
+## v4.0.1
+
+### 🛠️ Changes
+  * 移除 `Weather_Provider`、`WeatherAlerts_Provider`、`NextHour_Provider` 三個模組參數，固定使用中央氣象署。不想替換某一項時，從 `DataSets` 移除即可。
+  * `AirQuality_CountryOverride` 預設改為 `TW`，且只在查詢臺灣座標時改寫；國外地點保留 Apple 送出的國家代碼。
+
 ## v4.0.0
 
 這是一次結構性重整的大版本。**升級需要重新訂閱模組並重新填寫授權碼**：模組參數與儲存鍵名都已更換，舊設定不會帶過來。

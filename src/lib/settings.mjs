@@ -28,8 +28,8 @@ export function parseSettings(argument, logger = console) {
         }
     }
 
-    // AirQuality.UseFixture 不是模組參數，只保留內部預設值。
-    const settings = { AirQuality: { UseFixture: false } };
+    // 這幾項不是模組參數：天氣、警特報、未來一小時降水固定使用中央氣象署；UseFixture 是內部值。
+    const settings = { Weather: { Provider: "CWA" }, WeatherAlerts: { Provider: "CWA" }, NextHour: { Provider: "CWA" }, AirQuality: { UseFixture: false } };
     for (const param of params) {
         let value = given.get(param.name);
         if (value !== undefined && /^\{\{\{[A-Za-z0-9_]*\}\}\}$/.test(value)) value = "";

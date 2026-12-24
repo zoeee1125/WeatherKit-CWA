@@ -82,3 +82,15 @@ test("修訂版號變更會反映在注入的標準識別碼上", () => {
     assert.ok(AirQualityScale.Revision >= 3, "漸變修正後必須遞增修訂版號");
     assert.equal(AirQualityScale.RequestName, `TW.AQI.${AirQualityScale.Revision}`);
 });
+
+test("每個等級都有卡片圖示名稱", () => {
+    // glyph 是 SF Symbols 名稱；曾經全部留空，臺灣的空氣品質卡片標題旁因此沒有圖示。
+    // `glyph` is an SF Symbols name; it used to be empty, which left the Taiwan card without an icon.
+    for (const language of ["zh-Hant-TW", "en-US"]) {
+        const scale = JSON.parse(new AirQualityScale().Build(language, "TW.AQI").body);
+        assert.deepEqual(
+            scale.aqi.categories.map(category => category.glyph),
+            ["aqi.low", "aqi.medium", "aqi.medium", "aqi.high", "aqi.high", "aqi.high"],
+        );
+    }
+});

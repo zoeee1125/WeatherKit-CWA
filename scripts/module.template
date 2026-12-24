@@ -1,0 +1,26 @@
+#!name=@@NAME@@
+#!desc=@@DESC@@
+#!author=@@AUTHOR@@
+#!homepage=@@HOMEPAGE@@
+#!icon=@@ICON@@
+#!category=@@CATEGORY@@
+#!date=@@DATE@@
+#!version=@@VERSION@@
+#!arguments=@@ARGUMENTS@@
+#!arguments-desc=@@ARGUMENTS_DESC@@
+
+[Rule]
+DOMAIN,weather-analytics-events.apple.com,REJECT-DROP
+DOMAIN-SUFFIX,tthr.apple.com,REJECT-DROP,extended-matching
+DOMAIN,tether.edge.apple,REJECT-DROP,extended-matching
+
+[Script]
+🌤 WeatherKit.api.v1.availability.response = type=http-response, pattern=^https?:\/\/weatherkit\.apple\.com\/api\/v1\/availability\/, requires-body=true, engine=webview, timeout=10, script-path=https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/response.bundle.js, script-update-interval=3600, argument="@@SCRIPT_ARGUMENT@@"
+🌤 WeatherKit.api.v1.airQualityScale.request = type=http-request, pattern=^https?:\/\/weatherkit\.apple\.com\/api\/v1\/airQualityScale\/, engine=webview, timeout=10, script-path=https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/request.bundle.js, script-update-interval=3600, argument="@@SCRIPT_ARGUMENT@@"
+🌤 WeatherKit.api.v1.weatherAlerts.api.request = type=http-request, pattern="^https?:\/\/weatherkit\.apple\.com\/api\/v1\/weatherAlerts[^#]*[?&]ids=-?[0-9]+(?:\.[0-9]+)?,-?[0-9]+(?:\.[0-9]+)?(?:&|$)", engine=webview, timeout=20, script-path=https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/request.bundle.js, script-update-interval=3600, argument="@@SCRIPT_ARGUMENT@@"
+🌤 WeatherKit.api.v2.weather.request = type=http-request, pattern=^https?:\/\/weatherkit\.apple\.com\/api\/v2\/weather\/, engine=webview, timeout=10, script-path=https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/request.bundle.js, script-update-interval=3600, argument="@@SCRIPT_ARGUMENT@@"
+🌤 WeatherKit.api.v2.weather.response = type=http-response, pattern=^https?:\/\/weatherkit\.apple\.com\/api\/v2\/weather\/, requires-body=true, binary-body-mode=true, engine=webview, timeout=20, script-path=https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/response.bundle.js, script-update-interval=3600, argument="@@SCRIPT_ARGUMENT@@"
+🌤 WeatherKit.rainAlert.cron = type=cron, cronexp="*/30 * * * *", wake-system=true, engine=webview, timeout=30, script-path=https://github.com/zoeee1125/WeatherKit-CWA/releases/latest/download/notify.bundle.js, script-update-interval=3600, argument="@@SCRIPT_ARGUMENT@@"
+
+[MITM]
+hostname = %APPEND% weatherkit.apple.com

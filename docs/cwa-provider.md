@@ -94,7 +94,7 @@
 - 漸層色標的 `location` 是**量表數值本身**（`0`／`50`／`100`／`150`／`200`／`300`／`500`），不是 0～1 的比例。天氣 App 是拿 AQI 數值直接在漸層上取色，寫成比例的話所有色標會擠在量表開頭，整條漸層塌成同一個顏色，指標就沒有顏色區分。
 - 色標必須落在量表的 `range`（`[0, 500]`）之內，且與 `categories` 的六個等級色一致，否則同一個數值會在卡片與量表上顯示成兩種顏色。
 - 改動任何顯示內容都要**遞增修訂版號**（`AirQualityScale.Revision`）。天氣 App 會用回應裡的 `version` 重新請求量表，版號不變就繼續用快取中的舊定義，改了也看不到。
-- 量表提供 `zh-Hant-TW` 與 `en-US` 兩份，其餘語言回退到 `en-US`。
+- 量表提供 `zh-Hant-TW` 與 `en-US` 兩份，其餘語言（`en-GB`、`ja-JP`、`zh-Hans-CN` 等）一律回退到 `en-US`。不能回空：量表缺席時，天氣 App 不會顯示空氣品質卡片。只有未知的量表名稱才交還給 Apple。
 
 ## 天氣警特報
 
@@ -107,6 +107,8 @@ Apple 對臺灣**完全不回** `weatherAlerts` 資料槽，所以沒有「把�
 - 列舉必須是**大寫常數**（`SEVERE`、`IMMEDIATE`、`MONITOR`）。傳小寫或未知字串給編碼器會靜默寫成 `NaN`，App 讀到的嚴重度就全部變成 0。
 - 時間必須是 **Unix 秒**。把 REST 的 ISO 字串直接塞進去，預警會被當成 1970 年而立刻過期。
 - 中央氣象署的 CAP 沒有 `significance` 欄位，模組依嚴重度推導（`severe`/`extreme` → `WARNING`、`moderate` → `ADVISORY`、`minor` → `STATEMENT`），否則前端沒有級別可以排序。
+- 列舉只能用 schema 有的值：`significance` 只有 `STATEMENT`、`WARNING`、`ADVISORY`（與 `UNKNOWN`），動作（`responses`）只有 `SHELTER`、`EVACUATE`、`PREPARE`、`EXECUTE`、`AVOID`、`MONITOR`、`ALLCLEAR`、`NONE`。`WATCH`、`EMERGENCY`、`ASSESS` 不在 schema 裡，所以不輸出；來源給了這些值時，`significance` 改由嚴重度推導，「評估」「檢查」類的指南落到預設的 `MONITOR`。
+- 防禦指南的動作由文字推斷：「別」只有在句首、標點之後，或接在「請」「千萬」「務必」「切」後面才算「不要」（`AVOID`）；「特別留意」「個別地區」「分別」「類別」裡的「別」不算。
 - 預警的 `id` 由「地點＋事件識別碼」算出穩定 UUID，同一筆警報每次刷新都是同一個 id，App 才不會重複跳出通知。
 
 **代價**：天氣 App 每更新一次天氣，就會多打 1～3 個 CWA 開放資料請求（先查縣市警報現象，再抓對應的特報資料集）。這是即時反映警報狀態的必要成本，與目前天氣、逐時、每日預報每次更新都會各打一次的情況相同。

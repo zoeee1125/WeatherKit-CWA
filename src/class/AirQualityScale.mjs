@@ -45,6 +45,9 @@ export default class AirQualityScale {
         return `${AirQualityScale.ScaleName}.${AirQualityScale.Revision}`;
     }
 
+    /** 沒有對應翻譯時使用的語言。 / Language used when there is no matching translation. */
+    static FallbackLanguage = "en-US";
+
     /**
      * 支援的標準名稱（不含版本後綴）。
      * Supported scale identifiers without the trailing version.
@@ -182,12 +185,14 @@ export default class AirQualityScale {
     }
 
     /**
-     * 按 BCP 47 對照表查找設定語言鍵。
-     * Resolve the configuration language key through the BCP 47 map.
+     * 按 BCP 47 對照表查找設定語言鍵；沒有對應翻譯的語言（en-GB、ja-JP 等）一律回退到 en-US，
+     * 否則量表回 undefined，天氣 App 就不會顯示空氣品質卡片。
+     * Resolve the configuration language key through the BCP 47 map. Languages without a local
+     * translation (en-GB, ja-JP, ...) fall back to en-US; returning undefined would hide the air-quality card.
      * @param {string} [language] 語言 / Language.
-     * @returns {string | undefined}
+     * @returns {string}
      */
     #GetConfigLanguage(language) {
-        return this.#Config.Language[language?.toLowerCase()];
+        return this.#Config.Language[String(language ?? "").toLowerCase()] ?? AirQualityScale.FallbackLanguage;
     }
 }

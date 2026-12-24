@@ -56,8 +56,25 @@ test("air-quality scale falls back to English and rejects unknown scales", () =>
     assert.equal(JSON.parse(english.body).language, "en-US");
     assert.equal(JSON.parse(english.body).aqi.categories[0].categoryName, "Good");
 
+    // 未知的「標準」仍然回 undefined，交由呼叫端透傳給 Apple。
     assert.equal(new AirQualityScale().Build("zh-Hant-TW", "UNKNOWN.AQI"), undefined);
-    assert.equal(new AirQualityScale().Build("fr-FR", "TW.AQI"), undefined);
+    assert.equal(new AirQualityScale().Build("en-GB", "UNKNOWN.AQI"), undefined);
+});
+
+test("languages without a local translation fall back to en-US instead of returning undefined", () => {
+    // 原本這裡斷言 fr-FR 回 undefined，導致 en-GB、ja-JP 等語言的使用者完全看不到空氣品質卡片。
+    // This used to assert that fr-FR yields undefined, which hid the air-quality card for en-GB, ja-JP and the like.
+    for (const language of ["en-GB", "en-AU", "ja-JP", "fr-FR", "de-DE", "ko-KR", "zh-Hans-CN", "zh-Hant-HK", "", undefined]) {
+        const built = new AirQualityScale().Build(language, "TW.AQI");
+        assert.ok(built, String(language));
+        assert.equal(built.status, 200, String(language));
+        const scale = JSON.parse(built.body);
+        assert.equal(scale.language, "en-US", String(language));
+        assert.equal(scale.aqi.categories[0].categoryName, "Good", String(language));
+    }
+    // 有本地翻譯的語言維持原樣。
+    assert.equal(JSON.parse(new AirQualityScale().Build("zh-Hant-TW", "TW.AQI").body).language, "zh-Hant-TW");
+    assert.equal(JSON.parse(new AirQualityScale().Build("en-US", "TW.AQI").body).language, "en-US");
 });
 
 test("scale identifiers lose their trailing numeric version", () => {
@@ -81,6 +98,20 @@ test("request answers air-quality scales locally", async () => {
             assert.equal($response?.status, 200, input);
             assert.equal(JSON.parse($response.body).name, expected, input);
             assert.equal(new URL($request.url).pathname, `/api/v1/airQualityScale/zh-Hant-TW/${input}`);
+        }
+    });
+});
+
+test("request answers air-quality scales locally for languages without a translation", async () => {
+    await withArgument(argumentFor(), async () => {
+        for (const language of ["en-GB", "ja-JP"]) {
+            const { $response } = await Request({
+                headers: {},
+                method: "GET",
+                url: `https://weatherkit.apple.com/api/v1/airQualityScale/${language}/TW.AQI.2604`,
+            });
+            assert.equal($response?.status, 200, language);
+            assert.equal(JSON.parse($response.body).language, "en-US", language);
         }
     });
 });

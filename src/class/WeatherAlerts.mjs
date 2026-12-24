@@ -597,6 +597,9 @@ export default class WeatherAlerts {
         const normalized = [];
         for (const response of responses ?? []) {
             const token = String(response ?? "").trim();
+            // schema 沒有的動作（例如 Assess）不輸出。
+            // Actions the schema does not have (for example Assess) are not emitted.
+            if (!WeatherAlerts.#FlatBufferWeatherAlertResponse(token)) continue;
             if (token && !normalized.includes(token)) normalized.push(token);
         }
         return normalized;
@@ -619,12 +622,26 @@ export default class WeatherAlerts {
         if (/就地|躲避|避難|避險|避風|室內|躲到|進入室內|待在室內/.test(text) || compact.includes("takeshelter") || compact.includes("seekshelter")) return "shelter";
         if (/執行|實施|預案|計劃/.test(text) || compact.includes("execute") || compact.includes("carryout") || compact.includes("implement")) return "execute";
         if (/準備|防範|防護|備好|做好.*準備/.test(text) || compact.includes("prepare") || compact.includes("preparations")) return "prepare";
-        if (/遠離|避免|不要|切勿|勿|別/.test(text) || compact.includes("avoid") || compact.includes("stayaway") || compact.includes("keepaway") || compact.includes("donot") || compact.includes("dont")) return "avoid";
+        if (/遠離|避免|不要|切勿|勿/.test(text) || WeatherAlerts.#HasNegativeImperativeBie(text) || compact.includes("avoid") || compact.includes("stayaway") || compact.includes("keepaway") || compact.includes("donot") || compact.includes("dont")) return "avoid";
         if (/密切關注|持續關注|關注|留意|監測|觀察|跟蹤/.test(text) || compact.includes("monitor") || compact.includes("watch") || compact.includes("followup")) return "monitor";
-        if (/評估|檢查/.test(text) || compact.includes("assess") || compact.includes("inspect")) return "assess";
+        // 沒有「評估／檢查」這一項：schema 的動作列舉沒有 ASSESS，這類指南落到預設的 monitor。
+        // There is no "assess" action: the schema's response enum has no ASSESS, so such guidance falls
+        // through to the default monitor.
         if (/解除|恢復正常/.test(text) || compact.includes("allclear")) return "allClear";
         if (/無需|不需|無須/.test(text) || compact.includes("none")) return "none";
         return null;
+    }
+
+    /**
+     * 「別」當成「不要」使用時才算否定祈使句：出現在句首或標點、空白之後，或接在「請」「千萬」「務必」「切」後面。
+     * 「特別」「個別」「分別」「類別」「區別」裡的「別」只是詞的一部分，不能判成「避免」。
+     * "別" only means "don't" at the start of a clause or right after 請／千萬／務必／切; inside words such
+     * as 特別, 個別, 分別 or 類別 it is just part of the word and must not read as "avoid".
+     * @param {string} text 指南文字 / Guideline text.
+     * @returns {boolean}
+     */
+    static #HasNegativeImperativeBie(text) {
+        return /(?:^|[^\u3400-\u9fff]|請|千萬|務必|切)別/u.test(text);
     }
 
     static #FlatBufferWeatherAlertEnum(key, value) {
@@ -699,8 +716,8 @@ export default class WeatherAlerts {
                 return "AVOID";
             case "monitor":
                 return "MONITOR";
-            case "assess":
-                return "ASSESS";
+            // schema 的 ResponseType 沒有 ASSESS，不輸出。
+            // The schema's ResponseType has no ASSESS, so it is never emitted.
             case "allclear":
                 return "ALLCLEAR";
             case "none":
@@ -729,16 +746,16 @@ export default class WeatherAlerts {
 
     static #FlatBufferWeatherAlertSignificance(value) {
         switch (WeatherAlerts.#NormalizeFlatBufferWeatherAlertEnum(value)) {
+            // schema 的 SignificanceType 只有 STATEMENT、WARNING、ADVISORY（與 UNKNOWN）；
+            // WATCH 與 EMERGENCY 不存在，會被當成空字串，由呼叫端改用嚴重度推導。
+            // The schema's SignificanceType only has STATEMENT, WARNING and ADVISORY (plus UNKNOWN);
+            // WATCH and EMERGENCY do not exist and fall through to "", so callers derive it from severity.
             case "advisory":
                 return "ADVISORY";
-            case "watch":
-                return "WATCH";
             case "warning":
                 return "WARNING";
             case "statement":
                 return "STATEMENT";
-            case "emergency":
-                return "EMERGENCY";
             case "unknown":
                 return "UNKNOWN";
             default:
